@@ -90,9 +90,9 @@ test("the clock counts solver turns across reloads and ignores reply time", () =
 });
 test("shop charges only once and never spends Elo or XP", () => {
   assert.equal(purchase(initial, "Aurora"), initial);
-  const win = finish({ ...initial, points: 80 }, p);
+  const win = finish({ ...initial, points: 180 }, p);
   const bought = purchase(win, "Aurora");
-  assert.equal(bought.points, 0);
+  assert.equal(bought.points, 100);
   assert.equal(bought.rating, win.rating);
   assert.equal(bought.xp, win.xp);
   const another = finish(loadProfile(JSON.stringify(bought)), match(bought));
@@ -194,4 +194,19 @@ test("only two hints unlock a pass, including across mistakes and reloads", () =
   assert.equal(passed.attempt, undefined);
   assert.notEqual(match(passed).id, p.id);
   assert.equal(passPuzzle(passed, p, 4500), passed);
+});
+
+test("a pass advances even when the puzzle pool resets", () => {
+  // The first puzzle would be the closest match again at this rating.
+  const player = { ...initial, rating: p.rating };
+  const result = finish(player, p).history[0];
+  const history = puzzles.slice(1).map(({ id }) => ({ ...result, id }));
+  const last = {
+    ...player,
+    history,
+    assisted: true,
+    attempt: { id: p.id, elapsed: 0, mistakes: 0, hints: 2 },
+  };
+  assert.equal(match(last).id, p.id);
+  assert.notEqual(match(passPuzzle(last, p, 1000)).id, p.id);
 });
