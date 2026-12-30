@@ -26,6 +26,10 @@ for (const day of [1, 7, 8]) {
         await page.goto("/", { waitUntil: "commit" });
         const launch = page.getByRole("status", { name: "Loading Chessi" });
         await expect(launch).toBeVisible();
+        await expect(launch).not.toHaveCSS(
+          "background-image",
+          /radial-gradient/,
+        );
         await expect(page.locator("main")).toHaveAttribute("inert", "");
         await expect(
           page.getByRole("button", { name: "Start", exact: true }),

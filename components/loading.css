@@ -2,7 +2,6 @@
   --shine: #ecffb6;
   --face: #a5e666;
   --edge: #71ae3c;
-  --glow: #416041;
   --night: #101a20;
   --skyline: #162b27;
   position: fixed;
@@ -12,9 +11,12 @@
   place-items: center;
   overflow: hidden;
   isolation: isolate;
-  background:
-    radial-gradient(ellipse at 50% 41%, var(--glow) 0%, transparent 37%),
-    linear-gradient(175deg, var(--night), var(--skyline) 72%, var(--night));
+  background: linear-gradient(
+    175deg,
+    var(--night),
+    var(--skyline) 72%,
+    var(--night)
+  );
   text-align: center;
   color: #f7fff4;
 }
@@ -22,7 +24,6 @@
   --shine: #fff6bd;
   --face: #ffd36b;
   --edge: #ed9a22;
-  --glow: #493974;
   --night: #0e1331;
   --skyline: #212255;
 }
