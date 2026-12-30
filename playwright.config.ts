@@ -2,6 +2,13 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testMatch: "**/*.spec.ts",
   workers: 1,
+  projects: [
+    { name: "desktop" },
+    {
+      name: "mobile",
+      use: { viewport: { width: 390, height: 844 }, hasTouch: true },
+    },
+  ],
   timeout: 160000,
   use: {
     baseURL: "http://localhost:3000",

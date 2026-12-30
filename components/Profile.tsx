@@ -5,8 +5,10 @@ import {
   Flame,
   ChartNoAxesColumnIncreasing,
   History,
+  Cpu,
 } from "lucide-react";
-import { Profile, lookup, solution } from "../lib/game";
+import { levelProgress, maxLevel } from "../lib/trail";
+import { Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
   return (
     <section aria-label="Player scores" className="scores panel">
@@ -35,21 +37,32 @@ export function Scores({ s }: { s: Profile }) {
   );
 }
 export function Level({ s }: { s: Profile }) {
+  const { level, earned, required } = levelProgress(s.xp);
   return (
     <div className="level">
       <div className="flex items-center justify-between mb-2">
-        <b>Level {1 + Math.floor(s.xp / 100)}</b>
+        <b>Level {level}</b>
         <span className="flex items-center gap-1">
-          <Zap size={16} fill="currentColor" /> {s.xp % 100} / 100 XP
+          <Zap size={16} fill="currentColor" />{" "}
+          {level === maxLevel ? "Max level" : earned + " / " + required + " XP"}
         </span>
       </div>
       <div className="track">
-        <div style={{ width: (s.xp % 100) + "%" }} />
+        <div style={{ width: (earned / required) * 100 + "%" }} />
       </div>
     </div>
   );
 }
 export function Stats({ s }: { s: Profile }) {
+  let best = 0,
+    streak = 0,
+    clean = 0;
+  for (const result of s.history) {
+    if (result.outcome === "clean") {
+      clean++;
+      best = Math.max(best, ++streak);
+    } else streak = 0;
+  }
   return (
     <>
       <h2>
@@ -63,10 +76,26 @@ export function Stats({ s }: { s: Profile }) {
         </p>
         <p>
           Clean solves{" "}
-          <b>{s.history.filter((r) => r.outcome === "clean").length}</b>
+          <b>
+            {clean} ({s.solved ? Math.round((clean * 100) / s.solved) : 0}%)
+          </b>
+        </p>
+        <p>
+          Best streak <b>{best}</b>
         </p>
         <p>
           Total XP <b>{s.xp}</b>
+        </p>
+      </div>
+      <h3>
+        <Cpu size={18} /> Stockfish 18
+      </h3>
+      <div className="summary">
+        <p>
+          Moves analyzed <b>{s.engineChecks ?? 0}</b>
+        </p>
+        <p>
+          Within 1.5 pawns of the line <b>{s.closeMoves ?? 0}</b>
         </p>
       </div>
       <h3>
@@ -90,7 +119,7 @@ export function Stats({ s }: { s: Profile }) {
             <p>
               +{r.points} points · +{r.xp} XP
             </p>
-            <p>Solution: {solution(lookup(r.id)!)}</p>
+            {r.evaluation && <p>Stockfish · {r.evaluation}</p>}
           </details>
         ))}
       <p className="muted">

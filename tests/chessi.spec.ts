@@ -1,58 +1,122 @@
 import { test, expect, type Page } from "@playwright/test";
 import { initial, match } from "../lib/game";
+import { worlds } from "../lib/trail";
 function ui(page: Page) {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const square = (id: string) => page.locator('[data-square="' + id + '"]');
-  async function snap(name: string) {
+  async function snap(name: string, delay = 380) {
     if (!process.env.SNAPSHOTS) return;
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(750);
-    await page.screenshot({
-      path: process.env.SNAPSHOTS + "/" + name + ".png",
-      fullPage: true,
-    });
+    await page.waitForTimeout(delay);
+    const path =
+      process.env.SNAPSHOTS +
+      "/" +
+      test.info().project.name +
+      "/" +
+      name +
+      ".png";
+    await page.screenshot({ path, fullPage: true });
   }
   async function start() {
     await page.goto("/");
-    await expect(button("Solve Puzzles")).toBeEnabled();
+    await button("Start").click();
+    await expect(button("Hint")).toBeEnabled();
   }
-  return { button, square, snap, start };
+  async function solve() {
+    await square("f3").click();
+    await square("f7").click();
+    await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
+    await square("f7").dragTo(square("d7"));
+    await expect(button("Next puzzle")).toBeEnabled();
+    await page.waitForTimeout(1250);
+  }
+  return { button, square, snap, start, solve };
 }
-test("clean solve, review and progress survive a reload", async ({ page }) => {
-  const { button, square, snap, start } = ui(page);
-  await start();
+test("solve by click and drag, advance the pawn, keep history private", async ({
+  page,
+}) => {
+  const { button, square, snap } = ui(page);
+  const capture = Boolean(process.env.SNAPSHOTS);
+  const now = Date.now();
+  if (capture) await page.clock.install({ time: now });
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await expect(page.locator(".board img,.marked")).toHaveCount(0);
+  await snap("00-start");
+  await button("Start").click();
+  await expect(page.locator(".journey")).toHaveCount(0);
+  await expect(page.locator("nav,footer,header")).toHaveCount(0);
+  await expect(page.getByText(/skip|show move|review|solution/i)).toHaveCount(
+    0,
+  );
+  const pieces = await page
+    .locator(".board img.piece")
+    .evaluateAll(async (images) => {
+      await Promise.all(
+        images.map((img) => (img as HTMLImageElement).decode()),
+      );
+      return Array.from(
+        new Set(images.map((img) => img.getAttribute("src"))),
+      ).sort();
+    });
+  expect(pieces).toEqual(
+    ["b", "w"].flatMap((side) =>
+      [..."BKNPQR"].map((piece) => `/merida/${side}${piece}.svg`),
+    ),
+  );
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/wP.svg",
+  );
   await snap("01-puzzles");
+
   await square("f3").click();
   await expect(page.locator(".capture").first()).toBeVisible();
   await snap("02-selection");
+  // Freeze short transitions for deterministic captures on slow renderers.
+  if (capture) await page.clock.pauseAt(now + 300000);
   await square("f7").click();
+  if (capture) {
+    await page.clock.runFor(320);
+    await expect(page.getByText("Good move!")).toBeVisible();
+    await snap("03-reply", 0);
+    await page.clock.runFor(600);
+  }
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
-  await snap("03-reply");
+  await snap("04-continuation");
   await square("f7").dragTo(square("d7"));
-  await expect(page.getByText("Puzzle solved!")).toBeVisible();
   await expect(page.getByText("+15 Elo · +100 points · +25 XP")).toBeVisible();
-  await snap("04-solved");
-  await button("Review").click();
-  await button("Next move").click();
-  await expect(page.locator("dialog [data-square=f7]")).toHaveAttribute(
-    "aria-label",
-    "f7 white queen",
-  );
-  await snap("05-review");
-  await button("Close").click();
+  await expect(button("Stage 2 current")).toBeVisible();
+  if (capture) {
+    await page.clock.runFor(830);
+    await snap("05-hop", 0);
+    await page.clock.resume();
+  }
+  await page.waitForTimeout(1400);
+  await snap("06-solved");
+  await expect(page.locator(".board,dialog")).toHaveCount(0);
+  await expect(page.locator(".walker")).toBeVisible();
   await button("Next puzzle").click();
   await expect(page.getByText("Black to move")).toBeVisible();
-  await snap("06-black");
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/bP.svg",
+  );
+  await snap("07-black");
   await page.reload();
-  await expect(page.getByText("1,015").first()).toBeVisible();
+  await button("Explore maps").click();
+  await expect(button("Stage 2 current")).toBeVisible();
+  await button("Back to start").click();
+  await button("Start").click();
   await expect(page.getByText("Black to move")).toBeVisible();
-  await button("Stats").click();
+  await button("Statistics").click();
+  await snap("08-stats-overview");
   await page.locator("summary").click();
-  await snap("07-statistics");
-  await expect(page.getByText("Solution: Qxf7+ Kd8 Qxd7#")).toBeVisible();
+  await expect(page.locator("dialog")).not.toContainText(/Qxf7|solution|Qxd7/i);
+  await snap("08-statistics");
 });
-test("Stockfish evaluates a miss and the player can retry", async ({
+test("a miss gives local feedback, forces a retry and never reveals the destination", async ({
   page,
 }) => {
   const { button, square, snap, start } = ui(page);
@@ -61,93 +125,189 @@ test("Stockfish evaluates a miss and the player can retry", async ({
   await start();
   await square("e5").click();
   await square("c6").click();
-  await expect(page.locator(".coach")).toContainText("Bxc6", {
+  await expect(page.locator(".feedback")).toContainText("Bxc6", {
     timeout: 30000,
   });
   expect(requests.some((url) => url.includes(".wasm"))).toBe(true);
   expect(
     requests.every((url) => url.startsWith("http://localhost:3000/")),
   ).toBe(true);
-  await snap("08-stockfish");
-  await button("Try again").click();
+  await snap("09-stockfish");
+  await expect(button("Next puzzle")).toHaveCount(0);
+  await button("Retry").click();
+  await expect(square("e5")).toHaveAttribute("aria-label", "e5 white knight");
   await button("Hint").click();
+  await expect(page.locator(".hint")).toHaveCount(0);
+  await snap("10-idea");
+  await button("Hint").click();
+  await expect(button("Hint")).toBeDisabled();
   await expect(square("f3")).toHaveClass(/hint/);
-  await snap("09-hint");
-  await button("Show move").click();
-  await expect(square("f7")).toHaveClass(/hint/);
-  await snap("10-show-move");
+  await expect(page.locator(".hint")).toHaveCount(1);
+  await expect(page.locator(".feedback")).not.toContainText(/f7|d7/i);
+  await snap("11-piece-hint");
   await square("f3").press("Enter");
   await square("f7").press("Enter");
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
   await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
-  await snap("11-assisted");
+  await page.waitForTimeout(1300);
+  await expect(button("Stage 1 current")).toBeVisible();
+  await expect(page.locator(".mapXP")).toContainText("10 / 25 XP");
+  await expect(page.locator(".mapXP")).not.toContainText("to hop");
+  await snap("12-assisted");
+  await button("Statistics").click();
+  await page.locator("summary").click();
+  await expect(page.locator("details")).toContainText("Stockfish");
+  await snap("12-engine-stats");
 });
-test("map navigation, settings, focus, skip and mobile", async ({ page }) => {
+test("settings, board themes and responsive layout", async ({ page }) => {
   const { button, square, snap, start } = ui(page);
   await start();
-  await button("Stage 3 locked").click();
-  await snap("12-locked-stage");
-  await button("Stage 3 locked").click();
-  await button("Map").click();
-  await snap("13-map");
-  await button("Next world").click();
-  await expect(page.getByText("Frostpeak Pass")).toBeVisible();
-  await snap("14-winter");
-  await button("Next world").click();
-  await expect(page.getByText("Amber Hills")).toBeVisible();
-  await snap("15-amber");
-  await button("Close").click();
-  await button("Mute sound").click();
   await button("Settings").click();
-  await snap("16-settings");
+  await snap("13-settings");
   await page.getByLabel("Board theme").selectOption("Ocean");
   await page.getByLabel("Coordinates").uncheck();
+  await page.getByLabel("Sound effects").uncheck();
   await button("Close").click();
   await button("Flip board").click();
   await expect(page.locator(".square").first()).toHaveAttribute(
     "data-square",
     "h1",
   );
-  await snap("17-flipped-ocean");
-  await button("Focus mode").click();
-  await snap("18-focus");
-  await button("Exit focus mode").click();
+  await snap("14-flipped-ocean");
   await button("Settings").click();
+
   await page.getByLabel("Board theme").selectOption("Walnut");
   await button("Close").click();
   await page.reload();
-  await expect(button("Enable sound")).toBeVisible();
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
   await expect(square("a8")).toHaveText("");
-  await snap("19-walnut");
-  await button("Solve Puzzles").click();
-  await button("Skip").click();
-  await snap("20-skip");
-  await button("Skip puzzle").click();
-  await expect(
-    page.locator("header").getByText("983", { exact: true }),
-  ).toBeVisible();
-  await snap("21-skipped");
-  await page.evaluate(() => localStorage.clear());
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload();
-  await expect(button("Solve Puzzles")).toBeEnabled();
-  await snap("22-mobile");
-  await button("Map").click();
-  await snap("27-mobile-map");
+  await expect(button("Explore maps")).not.toBeVisible();
+  await snap("15-walnut");
+  await button("Statistics").click();
+  await snap("16-empty-stats");
   await button("Close").click();
-  await button("Solve Puzzles").click();
-  await snap("28-mobile-controls");
-  await button("Stats").click();
-  await snap("23-empty-stats");
-  await button("Close").click();
-  for (const width of [320, 390, 768, 915, 1024, 1280, 1920]) {
+  for (const width of [320, 390, 768, 815, 915, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
+    const board = await page.locator(".board").boundingBox();
+    const panel = await page.locator("aside").boundingBox();
+    if (width > 800) {
+      expect(panel!.height).toBeCloseTo(board!.height, 0);
+      expect(panel!.y).toBeCloseTo(board!.y, 0);
+    } else {
+      expect(panel!.x).toBe(board!.x);
+      expect(panel!.width).toBe(board!.width);
+      expect(board!.x).toBeGreaterThanOrEqual(12);
+    }
     expect(
       await page.evaluate(() => document.body.scrollWidth),
     ).toBeLessThanOrEqual(width);
   }
+});
+test("every biome has its own image and the selector wraps", async ({
+  page,
+}) => {
+  const { button, snap } = ui(page);
+  await page.goto("/");
+  await button("Explore maps").click();
+  await button("Stage 3 locked").click();
+  await expect(page.getByRole("status")).toContainText("50 XP");
+  await snap("17-locked");
+  await expect(
+    page.getByRole("button", { name: /^(Previous|Next) square$/ }),
+  ).toHaveCount(0);
+  const map = page.locator(".scrollMap");
+  const scrollTop = () => map.evaluate((el) => el.scrollTop);
+  const { width, height } = page.viewportSize()!;
+  const x = Math.round(width / 2);
+  // Start on the terrain, then reverse over the fixed result card.
+  async function scroll(y: number, distance: number) {
+    if (test.info().project.name === "desktop") {
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, distance);
+      return;
+    }
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let i = 1; i <= 6; i++) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y - Math.round((distance * i) / 6) }],
+      });
+    }
+    // Hold the finger still before release so momentum doesn't affect the next gesture.
+    await page.waitForTimeout(180);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await client.detach();
+  }
+  await scroll(Math.round(height * 0.6), 280);
+  await expect.poll(scrollTop).toBeGreaterThan(200);
+  await expect(page.getByRole("status")).toHaveText(/Stage [3-9] of 20/);
+  await snap("18-scrolled");
+  const before = await scrollTop();
+  await scroll(height - 155, -110);
+  await expect.poll(scrollTop).toBeLessThan(before - 50);
+  await button("Find my pawn").click();
+  await expect(page.getByRole("status")).toContainText("Stage 1 of");
+  await expect(page.locator("dialog")).toHaveCount(0);
+  expect(worlds).toHaveLength(15);
+  for (const [i, [title]] of worlds.entries()) {
+    const image = "world-" + String(i + 1).padStart(2, "0");
+    await expect(page.locator(".worldTitle")).toContainText(title);
+    await page.locator(".landscape").evaluate(async (el, file) => {
+      const url = getComputedStyle(el).backgroundImage.split('"')[1];
+      if (!url.includes(file)) throw new Error("Missing terrain " + file);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+    }, image);
+    await snap(
+      "map-" +
+        String(i + 1).padStart(2, "0") +
+        "-" +
+        title.replaceAll(" ", "-"),
+      650,
+    );
+    await button("Next map").click();
+  }
+  await expect(page.locator(".worldTitle")).toContainText(worlds[0][0]);
+});
+test("500 XP unlocks map two and other browsers stay at one", async ({
+  page,
+  browser,
+}) => {
+  const { button, snap, solve } = ui(page);
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, solved: 31, xp: 475 },
+  );
+  await page.goto("/");
+  await button("Explore maps").click();
+  await expect(button("Stage 20 current")).toBeVisible();
+  await snap("21-stage-20");
+  await button("Back to start").click();
+  await button("Start").click();
+  await solve();
+  await expect(page.locator(".worldTitle")).toContainText("Cactus Canyon");
+  await expect(page.getByText("Cactus Canyon unlocked!")).toBeVisible();
+  await snap("22-unlocked");
+  await button("Previous map").click();
+  await expect(page.getByRole("status")).toHaveText("Map complete");
+  await snap("22-completed", 700);
+  const guest = await browser.newPage();
+  await guest.goto("http://localhost:3000");
+  await ui(guest).button("Explore maps").click();
+  await expect(ui(guest).button("Stage 1 current")).toBeVisible();
+  await expect(guest.locator(".worldTitle")).toContainText("Pinecrest");
+  await guest.close();
 });
 test("underpromotion selector and queen promotion", async ({ page }) => {
   const s = {
@@ -170,30 +330,25 @@ test("underpromotion selector and queen promotion", async ({ page }) => {
   );
   const { button, square, start, snap } = ui(page);
   await start();
+  if (test.info().project.name === "mobile") {
+    await square("d7").tap();
+    await square("d8").tap();
+  } else {
+    await square("d7").click();
+    await square("d8").click();
+  }
+  await expect(page.locator(".promotion img")).toHaveCount(4);
+  await expect(button("Promote to queen").locator("img")).toHaveAttribute(
+    "src",
+    "/merida/wQ.svg",
+  );
+  await snap("23-promotion");
+  await button("Cancel").click();
+  await expect(page.locator("dialog")).toHaveCount(0);
   await square("d7").click();
   await square("d8").click();
-  await snap("24-promotion");
   await button("Promote to queen").click();
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black queen");
-});
-test("stage 15 map and local-only progress", async ({ page, browser }) => {
-  const { snap, button } = ui(page);
-  await page.goto("/");
-  await page.evaluate(
-    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
-    { ...initial, solved: 14, xp: 1450 },
-  );
-  await page.reload();
-  await expect(button("Stage 15 current")).toBeVisible();
-  await snap("25-map-stage-15");
-  await button("View journey").click();
-  await expect(page.getByText("14 / 20 stages complete")).toBeVisible();
-  await snap("26-journey");
-  const guest = await browser.newPage();
-  await guest.goto("http://localhost:3000");
-  await expect(ui(guest).button("Stage 1 current")).toBeVisible();
-  await expect(guest.getByText("0 XP", { exact: true })).toBeVisible();
-  await guest.close();
 });
 test("closing during engine analysis preserves the first miss", async ({
   page,
@@ -206,14 +361,73 @@ test("closing during engine analysis preserves the first miss", async ({
   await start();
   await square("e5").click();
   await square("c6").click();
-  await expect(page.getByText("Analyzing move…")).toBeVisible();
-  await snap("29-analysis");
+  await expect(page.getByText("Checking your move…")).toBeVisible();
+  await snap("24-analysis");
   await page.reload();
-  await expect(ui(page).button("Solve Puzzles")).toBeEnabled();
+  await ui(page).button("Start").click();
+  await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
   await square("f7").click();
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
   await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
+});
+
+test("engine fallback lets the player retry", async ({ page }) => {
+  const { square, button, start, snap } = ui(page);
+  await page.route("**/engine/*.js", (route) => route.abort());
+  await start();
+  await square("e5").click();
+  await square("c6").click();
+  await expect(page.getByText(/Analysis unavailable/)).toBeVisible();
+  await snap("25-unavailable");
+  await button("Retry").click();
+  await expect(button("Hint")).toBeEnabled();
+  await snap("26-retry");
+});
+
+test("assisted XP can cross a square with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, xp: 20, assisted: true, penalty: -17 },
+  );
+  const { start, solve, button, snap } = ui(page);
+  await start();
+  await solve();
+  await expect(button("Stage 2 current")).toBeVisible();
+  await expect(page.locator(".mapXP")).toContainText("5 / 25 XP");
+  await snap("27-carried-xp");
+});
+test("storage failure keeps play available", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("Storage unavailable");
+      },
+    }),
+  );
+  const { start, snap } = ui(page);
+  await start();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Storage unavailable" }),
+  ).toBeVisible();
+  await snap("28-storage-warning");
+});
+
+test("the last world awards max level and starts another lap", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, xp: 17975 },
+  );
+  const { start, solve, button } = ui(page);
+  await start();
+  await solve();
+  await expect(page.getByText("Level 76 reached!")).toBeVisible();
+  await expect(page.locator(".worldTitle")).toContainText("Lap 2");
+  await button("Statistics").click();
+  await expect(page.locator("dialog .level")).toContainText("Max level");
 });
