@@ -1,6 +1,6 @@
 # Chessi
 
-An account-free chess tactics trainer. All positions, fonts, board art and Stockfish run from the static site. No backend, login, remote analysis or cloud database.
+An account-free chess tactics app. The web manifest supports standalone launch from a compatible home screen. All positions, fonts, board art and Stockfish run from the static site. No backend, login, remote analysis or cloud database.
 
 ## Run and verify
 
@@ -26,9 +26,9 @@ Import this GitHub repository as a Next.js project with the repository root as t
 
 ## How play works
 
-- Select or drag a piece, then play the best continuation. The first recorded move sets up the position. The player plays every other move thereafter. Immediate alternative checkmates also win. Review steps through the published solution.
-- The local puzzle Elo estimate starts at 1000. Each completed attempt applies K=32 against the puzzle rating. A clean solve scores 1. A skip or hint scores 0. After a first miss, a depth-12 Stockfish comparison gives partial credit of 0.4 within 50 centipawns or 0.2 within 150, capped at zero Elo gain. Scores are from the player's perspective. A missing worker falls back to zero credit. The published line governs puzzle completion even when shallow analysis suggests a close alternative. This estimate is specific to Chessi.
-- Clean solves earn 100 points plus 5 per previous consecutive clean solve (maximum bonus 50) and 25 XP. Assisted solves earn 25 points and 10 XP. Skips earn neither. Every 100 XP advances one level. Each solve clears one stage. The map cycles through three colorways every 60 stages.
+- Select or drag a piece, then play the best continuation. The first recorded move sets up the position. The player plays every other move thereafter. Immediate alternative checkmates also win. Wrong moves prompt a retry at the same position. The first hint names a tactic and the second highlights only the starting piece. The UI never displays a solution line or plays a move for the solver. Because all puzzles ship to the client, a developer inspecting the data files could still read the answers.
+- The local puzzle Elo estimate starts at 1000. Each completed attempt applies K=32 against the puzzle rating. A clean solve scores 1. A hint scores 0. After a first miss, a depth-12 Stockfish comparison gives partial credit of 0.4 within 50 centipawns or 0.2 within 150, capped at zero Elo gain. Scores are from the player's perspective. A missing worker falls back to zero credit. The published line governs puzzle completion even when shallow analysis suggests a close alternative. This estimate is specific to Chessi.
+- Clean solves earn 100 points plus 5 per previous consecutive clean solve (maximum bonus 50) and 25 XP. Assisted solves earn 25 points and 10 XP. Every 100 XP advances one level. Each solve clears one stage. Each of the 15 Blender maps contains 20 stages. After 300 solves the scenery repeats while the puzzle pool, points, XP and rating continue. A saved result from an older version marked skipped remains in the history. The app no longer allows skips.
 - The next puzzle minimizes distance from the updated rating, excluding previously attempted puzzles until the 1,000-puzzle pool is exhausted. The first puzzle is a fixed introductory mate in two.
 - The browser stores results and preferences in localStorage under `chessi.v1` and `chessi.v1.settings`. Clearing site data resets them. They do not follow users across browsers, devices, deployment domains or private sessions. In-progress moves are transient. This is self-scored practice, with no competitive verification or multiplayer.
 
@@ -36,7 +36,7 @@ Import this GitHub repository as a Next.js project with the repository root as t
 
 [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), obtained via the [Ink Knight offline data mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles). The public archive is preferable to daily puzzle endpoints for offline use, redistribution rights and stable IDs, ratings and solutions. The full archive is unnecessary for this initial static pack. To regenerate, download the five .lua data files at that revision into one directory, then run `node scripts/import.mjs /path/to/directory`. The importer parses data without executing Lua, samples 200 puzzles per difficulty and checks all moves with chess.js. IDs link to https://lichess.org/training/ followed by the puzzle ID.
 
-Map modeled in Blender from the supplied reference. To rebuild the editable scene and sprite assets, use Blender 4.3 and ImageMagick 6 on Linux, then run `sh art/render.sh`. The render and .blend are ignored locally. Only optimized WebP sprites ship. The cat, badge and board pieces use SVG or CSS. Stage labels, player, hints and progress are interactive DOM elements. No image generation service is needed.
+Map modeled in Blender from the supplied reference. To rebuild the editable scene and sprite assets, use Blender 4.3 and ImageMagick 6 on Linux, then run `sh art/render.sh`. The renders and .blend are ignored locally. Only optimized WebP terrain and the existing pawn sprite ship. The board pieces are local SVG adaptations of the supplied screenshot. The route projects stage positions onto the Blender sphere using the same radius and center. GSAP moves the pawn and camera on each solve, with an immediate update for reduced motion. No AI-generated imagery is used.
 
 ## Modules and licensing
 

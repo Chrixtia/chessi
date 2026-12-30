@@ -10,3 +10,4 @@ test-results/
 .env*
 art/*.blend*
 art/sheet.png
+art/world-*.png

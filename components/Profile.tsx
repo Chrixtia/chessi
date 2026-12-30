@@ -6,7 +6,7 @@ import {
   ChartNoAxesColumnIncreasing,
   History,
 } from "lucide-react";
-import { Profile, lookup, solution } from "../lib/game";
+import { Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
   return (
     <section aria-label="Player scores" className="scores panel">
@@ -90,7 +90,6 @@ export function Stats({ s }: { s: Profile }) {
             <p>
               +{r.points} points · +{r.xp} XP
             </p>
-            <p>Solution: {solution(lookup(r.id)!)}</p>
           </details>
         ))}
       <p className="muted">

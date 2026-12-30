@@ -2,44 +2,50 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { gsap } from "gsap";
 import {
-  Puzzle as PuzzleIcon,
   Settings,
-  ChartNoAxesColumnIncreasing,
-  Volume2,
-  VolumeX,
-  Map as MapIcon,
   ArrowRightLeft,
-  Maximize,
-  Minimize,
   Lightbulb,
-  SkipForward,
   ArrowRight,
-  List,
-  Eye,
+  Check,
+  RotateCcw,
+  X,
+  LoaderCircle,
   ChevronRight,
-  Activity,
-  History,
+  Trophy,
+  Gem,
+  Flame,
+  Star,
 } from "lucide-react";
 import { Board } from "../components/Board";
-
-import { Journey } from "../components/Journey";
-import { Level, Scores, Stats } from "../components/Profile";
+import Piece from "../components/Piece";
+import { Atlas, Journey, stages, worldName } from "../components/Journey";
+import { Stats } from "../components/Profile";
 import { Dialog } from "../components/Dialog";
 import {
-  type Profile,
   initial,
   loadProfile,
   match,
   position,
-  solution,
   finish,
   assist,
 } from "../lib/game";
 import { judge } from "../lib/engine";
+import { Chess } from "chess.js";
 
-const defaults = { sound: true, coords: true, theme: "Forest" };
-type Modal = "" | "Map" | "Stats" | "Settings" | "Skip puzzle" | "Review";
-type Phase = "play" | "reply" | "thinking" | "mistake" | "won" | "skipped";
+const defaults = { sound: true, coords: true, theme: "Forest", focus: false };
+type Modal = "" | "Map" | "Stats" | "Settings";
+type Phase = "play" | "reply" | "thinking" | "mistake" | "won";
+
+// Never supply the target square or play a move for the solver.
+function clue(game: Chess, move: string) {
+  const g = new Chess(game.fen());
+  const m = g.move(move);
+  if (m.san.endsWith("#")) return "Look for a check that leaves no escape.";
+  if (m.san.endsWith("+")) return "Look for a forcing check.";
+  if (m.promotion) return "Consider promoting a pawn.";
+  if (m.captured) return "Look for a valuable capture.";
+  return "Look for a quiet move that creates a threat.";
+}
 const key = "chessi.v1";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let audio: AudioContext | undefined;
@@ -69,11 +75,11 @@ export default function Home() {
   const [feedback, setFeedback] = useState("");
   const [hint, setHint] = useState("");
   const [invert, flip] = useState(false);
-  const [focus, expand] = useState(false);
+
   const [storageError, warn] = useState(false);
-  const [started, start] = useState(false);
+
   const [ready, setReady] = useState(false);
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const game = useMemo(() => {
     const g = position(p, index);
     if (wrong) g.move(wrong);
@@ -81,7 +87,7 @@ export default function Home() {
   }, [index, p, wrong]);
   const black = p.fen.split(" ")[1] === "w";
   const won = phase === "won",
-    done = won || phase === "skipped";
+    analyzing = phase === "thinking";
   const busy = phase === "thinking" || phase === "reply";
   const result = profile.history.at(-1);
   const missed = phase === "mistake" || phase === "thinking";
@@ -98,12 +104,6 @@ export default function Home() {
       warn(true);
     }
     setReady(true);
-    function escape(e: KeyboardEvent) {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
-        expand(false);
-    }
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -129,7 +129,25 @@ export default function Home() {
       };
     }
   }, [phase, p]);
+  const progress = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (won && !prefs.focus && innerWidth <= 800) {
+      progress.current?.scrollIntoView({
+        block: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    }
+  }, [won, prefs.focus]);
   function next() {
+    if (innerWidth <= 800)
+      window.scrollTo({
+        top: 0,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
     setPuzzle(match(profile));
     setIndex(1);
     setPhase("play");
@@ -139,7 +157,7 @@ export default function Home() {
   }
   async function play(uci: string) {
     if (phase !== "play") return;
-    start(true);
+
     const test = position(p, index);
     test.move(uci);
     setHint("");
@@ -155,9 +173,7 @@ export default function Home() {
         setFeedback(verdict.text);
         credit = verdict.credit;
       } catch {
-        setFeedback(
-          "Stockfish unavailable. Try the puzzle line or use a hint.",
-        );
+        setFeedback("Analysis unavailable. Retry or ask for a hint.");
       }
       setProfile(assist(profile, p, credit));
       setPhase("mistake");
@@ -179,242 +195,164 @@ export default function Home() {
     }
   }
   function giveHint() {
-    start(true);
+    if (phase !== "play") return;
     setProfile(assist(profile, p));
-    setHint(p.moves[index].slice(0, hint ? 4 : 2));
+    setHint(hint ? "piece" : "idea");
   }
   const turn = black ? "Black" : "White";
   const title = won
-    ? "Puzzle solved!"
-    : phase === "skipped"
-      ? "Puzzle skipped"
-      : phase === "thinking"
-        ? "Analyzing move…"
-        : missed
-          ? "Try another move"
-          : phase === "reply"
-            ? "Good move!"
-            : turn + " to move";
+    ? profile.solved % stages === 0
+      ? worldName(profile.solved) + " unlocked!"
+      : "Puzzle solved!"
+    : analyzing
+      ? "Checking your move…"
+      : missed
+        ? "Try again"
+        : phase === "reply"
+          ? "Good move!"
+          : turn + " to move";
   const subtitle =
     won && result
       ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
-      : done
-        ? solution(p)
-        : phase === "thinking"
-          ? "Stockfish is checking your move."
-          : missed
-            ? feedback
-            : phase === "reply"
-              ? "Opponent is responding…"
-              : hint.length === 4
-                ? "Play the highlighted move."
-                : hint
-                  ? "Move the highlighted piece."
-                  : index > 1
-                    ? "Keep going. Find the next move."
-                    : started
-                      ? "Find the best move."
-                      : "Solve the puzzle to advance along the path.";
+      : analyzing
+        ? "Stockfish is analyzing locally."
+        : missed
+          ? feedback
+          : phase === "reply"
+            ? "Watch for the reply."
+            : hint === "piece"
+              ? "Find the move for the highlighted piece."
+              : hint
+                ? clue(game, p.moves[index])
+                : index > 1
+                  ? "Keep going. Find the next move."
+                  : "Find the best move.";
+  const stepHint = hint === "piece" ? p.moves[index].slice(0, 2) : "";
   return (
-    <div className={"app " + prefs.theme + (focus ? " focusMode" : "")}>
-      <header>
-        <div className="bar">
-          <a href="./" className="brand">
-            <img src="/knight.svg" alt="" />
-            Chessi
-          </a>
-          <nav>
-            <button
-              className="current"
-              onClick={() => {
-                show("");
-                expand(false);
-                window.scrollTo(0, 0);
-              }}
+    <main className={"app " + prefs.theme + (prefs.focus ? " compact" : "")}>
+      <Board
+        key={p.id + "-" + index + "-" + wrong}
+        game={game}
+        flip={black !== invert}
+        disabled={!ready || phase !== "play"}
+        hint={stepHint}
+        bad={missed ? wrong.slice(2, 4) : ""}
+        coords={prefs.coords}
+        play={play}
+      />
+      <aside>
+        <div className="expedition" ref={progress}>
+          <Journey solved={profile.solved} open={() => show("Map")} />
+          <div className="xp">
+            <span className="rankStar">
+              <Star size={23} fill="#ffd864" stroke="#d48b29" />
+              {1 + Math.floor(profile.xp / 100)}
+            </span>
+            <span className="track">
+              <span style={{ width: (profile.xp % 100) + "%" }} />
+            </span>
+            <span>{profile.xp % 100} / 100 XP</span>
+          </div>
+        </div>
+        <button
+          className="scoreButton"
+          aria-label="Statistics"
+          onClick={() => show("Stats")}
+        >
+          <span title="Puzzle Elo">
+            <Trophy color="#ffcd54" fill="#e5a52d" />
+            {profile.rating.toLocaleString("en-US")}
+          </span>
+          <span title="Points">
+            <Gem color="#81daff" fill="#358ad7" />
+            {profile.points.toLocaleString("en-US")}
+          </span>
+          <span title="Streak">
+            <Flame color="#ff9950" fill="#ff6938" />
+            {profile.streak}
+          </span>
+          <ChevronRight size={19} />
+        </button>
+        <section className="console">
+          <div className="feedback" ref={panel} aria-live="polite">
+            <span
+              className={"turnDisc " + (won ? "won" : missed ? "miss" : "")}
             >
-              <PuzzleIcon />
-              Puzzles
-            </button>
-            <button onClick={() => show("Map")}>
-              <MapIcon />
-              Map
-            </button>
-            <button onClick={() => show("Stats")}>
-              <ChartNoAxesColumnIncreasing />
-              Stats
-            </button>
-          </nav>
-          <Scores s={profile} />
-          <div className="actions">
+              {won ? (
+                <Check />
+              ) : analyzing ? (
+                <LoaderCircle className="motion-safe:animate-spin" />
+              ) : missed ? (
+                <X />
+              ) : (
+                <Piece type="p" color={black ? "b" : "w"} />
+              )}
+            </span>
+            <div>
+              <h2>{title}</h2>
+              <p>{subtitle}</p>
+            </div>
+          </div>
+          <div className="controls">
+            {won ? (
+              <button className="primary" onClick={next}>
+                Next puzzle <ArrowRight />
+              </button>
+            ) : missed ? (
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  setPhase("play");
+                  setWrong("");
+                }}
+              >
+                <RotateCcw />
+                Retry
+              </button>
+            ) : (
+              <button
+                className="primary"
+                disabled={!ready || busy || hint === "piece"}
+                onClick={giveHint}
+              >
+                <Lightbulb />
+                {hint === "piece" ? "Hint shown" : hint ? "Piece hint" : "Hint"}
+              </button>
+            )}
             <button
               className="tool"
-              aria-label={prefs.sound ? "Mute sound" : "Enable sound"}
-              onClick={() => setPrefs({ ...prefs, sound: !prefs.sound })}
+              aria-label="Flip board"
+              title="Flip board"
+              onClick={() => flip(!invert)}
             >
-              {prefs.sound ? <Volume2 /> : <VolumeX />}
+              <ArrowRightLeft className="rotate-90" />
             </button>
             <button
               className="tool"
               aria-label="Settings"
+              title="Settings"
               onClick={() => show("Settings")}
             >
               <Settings />
             </button>
           </div>
-        </div>
-      </header>
-      {storageError && (
-        <p role="alert" className="text-center">
-          Browser storage unavailable. Progress may be temporary.
-        </p>
-      )}
-      <main>
-        <div className="playArea">
-          <Board
-            key={p.id + "-" + index + "-" + wrong}
-            game={game}
-            flip={black !== invert}
-            disabled={!ready || phase !== "play"}
-            hint={hint}
-            bad={missed ? wrong.slice(2, 4) : ""}
-            coords={prefs.coords}
-            play={play}
-          />
-          <div className="tools flex items-center">
-            <PuzzleIcon size={19} />
-            <strong>Puzzle #{p.id}</strong>
-            <span className="rating flex items-center gap-1.5">
-              <Activity size={16} />
-              {p.rating}
-            </span>
-            <div className="grow" />
-            <button
-              aria-label="Flip board"
-              title="Flip board"
-              className="tool"
-              onClick={() => flip(!invert)}
-            >
-              <ArrowRightLeft size={20} className="rotate-90" />
-            </button>
-            <button
-              aria-label={focus ? "Exit focus mode" : "Focus mode"}
-              title="Focus mode"
-              className="tool"
-              onClick={() => expand(!focus)}
-            >
-              {focus ? <Minimize size={19} /> : <Maximize size={19} />}
-            </button>
-          </div>
-        </div>
-        <aside>
-          <div className="banner">
-            <span className="levelBadge">
-              {1 + Math.floor(profile.xp / 100)}
-            </span>
-            Puzzles
-          </div>
-          <Journey
-            key={profile.solved}
-            solved={profile.solved}
-            begin={() => start(true)}
-          />
-          <section className="coach" ref={panel} aria-live="polite">
-            <img src="/map/coach.svg" alt="" />
-            <div className="bubble">
-              <h2>{title}</h2>
-              <p>{subtitle}</p>
-            </div>
-          </section>
-          <div className="footer">
-            <div className="experience">
-              <b>{profile.xp.toLocaleString("en-US")} XP</b>
-              <div className="track">
-                <div style={{ width: (profile.xp % 100) + "%" }} />
-              </div>
-              <span className="levelBadge">
-                {2 + Math.floor(profile.xp / 100)}
-              </span>
-            </div>
-            <div className="coachActions">
-              {!started && !focus ? (
-                <>
-                  <button
-                    className="listButton"
-                    aria-label="View journey"
-                    onClick={() => show("Map")}
-                  >
-                    <List />
-                  </button>
-                  <button
-                    className="primary"
-                    disabled={!ready}
-                    onClick={() => start(true)}
-                  >
-                    Solve Puzzles
-                  </button>
-                </>
-              ) : done ? (
-                <>
-                  <button className="primary" onClick={next}>
-                    Next puzzle <ArrowRight />
-                  </button>
-                  <button className="secondary" onClick={() => show("Review")}>
-                    <History />
-                    Review
-                  </button>
-                </>
-              ) : missed ? (
-                <button
-                  disabled={busy}
-                  className="primary"
-                  onClick={() => {
-                    setPhase("play");
-                    setWrong("");
-                  }}
-                >
-                  Try again
-                  <ArrowRight />
-                </button>
-              ) : (
-                <>
-                  <button
-                    disabled={!ready || busy || hint.length === 4}
-                    className="primary"
-                    onClick={giveHint}
-                  >
-                    <Lightbulb />
-                    {hint ? "Show move" : "Hint"}
-                  </button>
-                  <button
-                    disabled={!ready || busy}
-                    className="secondary"
-                    onClick={() => show("Skip puzzle")}
-                  >
-                    <SkipForward />
-                    Skip
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </aside>
-        <div className="mobileScores panel">
-          <Scores s={profile} />
-          <Level s={profile} />
-        </div>
-      </main>
+          {storageError && (
+            <p role="alert">Storage unavailable. Results may be temporary.</p>
+          )}
+        </section>
+      </aside>
       {modal && (
         <Dialog key={modal} label={modal} close={() => show("")}>
-          {modal === "Stats" && <Stats s={profile} />}
-          {modal === "Map" && (
+          {modal === "Stats" && (
             <>
-              <h2>
-                <MapIcon />
-                Journey map
-              </h2>
-              <Journey solved={profile.solved} large />
+              <Stats s={profile} />
+              <p className="muted">
+                Puzzle #{p.id} · {p.rating} Elo
+              </p>
             </>
           )}
+          {modal === "Map" && <Atlas solved={profile.solved} />}
           {modal === "Settings" && (
             <>
               <h2>
@@ -433,6 +371,14 @@ export default function Home() {
                     <option key={t}>{t}</option>
                   ))}
                 </select>
+              </label>
+              <label>
+                Hide map
+                <input
+                  type="checkbox"
+                  checked={prefs.focus}
+                  onChange={() => setPrefs({ ...prefs, focus: !prefs.focus })}
+                />
               </label>
               <label>
                 Coordinates
@@ -467,82 +413,8 @@ export default function Home() {
               </p>
             </>
           )}
-          {modal === "Skip puzzle" && (
-            <>
-              <h2>
-                <SkipForward />
-                Skip puzzle?
-              </h2>
-              <p className="muted">
-                See the solution and move on. Skipping costs Elo, ends your
-                streak and earns no rewards.
-              </p>
-              <div className="coachActions">
-                <button className="primary" onClick={() => show("")}>
-                  Keep playing
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    start(true);
-                    setProfile(finish(profile, p, true));
-                    setPhase("skipped");
-                    setHint("");
-                    show("");
-                  }}
-                >
-                  Skip puzzle
-                </button>
-              </div>
-            </>
-          )}
-          {modal === "Review" && <Review puzzle={p} black={black} />}
         </Dialog>
       )}
-    </div>
-  );
-}
-function Review({
-  puzzle,
-  black,
-}: {
-  puzzle: ReturnType<typeof match>;
-  black: boolean;
-}) {
-  const [step, set] = useState(1);
-  return (
-    <>
-      <h2>
-        <Eye />
-        Solution
-      </h2>
-      <Board
-        coords
-        game={position(puzzle, step)}
-        flip={black}
-        disabled
-        hint=""
-        bad=""
-        play={() => {}}
-      />
-      <p className="my-4 text-center">{solution(puzzle)}</p>
-      <div className="flex justify-between">
-        <button
-          className="secondary px-4"
-          disabled={step === 1}
-          onClick={() => set(step - 1)}
-        >
-          Back
-        </button>
-        <button
-          className="primary px-4"
-          disabled={step === puzzle.moves.length}
-          onClick={() => set(step + 1)}
-        >
-          Next move
-          <ChevronRight />
-        </button>
-      </div>
-    </>
+    </main>
   );
 }

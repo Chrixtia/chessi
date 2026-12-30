@@ -1,162 +1,268 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
-  Check,
+  Expand,
+  Flag,
   LockKeyhole,
-  Star,
+  Map as MapIcon,
 } from "lucide-react";
 import { gsap } from "gsap";
-const worlds = ["Clockwork Valley", "Frostpeak Pass", "Amber Hills"];
-// Centers on the Blender artboard, ordered from foreground to background.
-const road = [
-  [196, 765],
-  [250, 720],
-  [196, 675],
-  [142, 630],
-  [196, 585],
-  [250, 540],
-  [304, 495],
-  [358, 450],
-  [304, 405],
-  [250, 360],
-  [196, 315],
-];
-const preview = [
-  [358, 175],
-  [304, 130],
-  [250, 85],
-  [196, 40],
-];
-export const worldSize = 20;
+
+export const worlds = [
+  ["Pinecrest", "#358cc6", "#adeeff"],
+  ["Cactus Canyon", "#d6633c", "#ffdb8d"],
+  ["Snowcap Summit", "#5578c6", "#c7f6ff"],
+  ["Cherry Grove", "#bf6897", "#ffe4d8"],
+  ["Crystal Caves", "#5541a3", "#d8a0ff"],
+  ["Palm Island", "#138fa7", "#adfff5"],
+  ["Autumn Woods", "#b85842", "#ffc36a"],
+  ["Mushroom Vale", "#24768b", "#afe4cb"],
+  ["Rook Heights", "#435575", "#c6ceef"],
+  ["Ember Ridge", "#78263c", "#ffa256"],
+  ["Wisteria Way", "#865ab5", "#ffd5e4"],
+  ["Coral Coast", "#206fb7", "#83ffff"],
+  ["Ancient Ruins", "#815644", "#f4deb0"],
+  ["Moonlit Pines", "#282563", "#807bc8"],
+  ["Crown Citadel", "#d16639", "#ffec9e"],
+] as const;
+export const stages = 20;
+export const currentWorld = (solved: number) =>
+  Math.floor(solved / stages) % worlds.length;
+export const worldName = (solved: number) => worlds[currentWorld(solved)][0];
+const tau = Math.PI * 2;
+
+// Project each point onto the same sphere as the Blender camera (radius 69%, horizon 25.8%).
+function point(step: number, camera: number, world: number) {
+  const latitude = Math.min(Math.PI / 2, 0.21 + 0.222 * (step - camera));
+  const longitude =
+    0.294 *
+    Math.sin((step - 0.58) * (1.63 + 0.12 * Math.sin(world)) + world * 2.1);
+  const scale = Math.max(0.1, Math.cos(latitude));
+  return {
+    x: 50 + 69 * Math.sin(longitude) * scale,
+    y: 94.8 - 69 * Math.sin(latitude),
+    scale,
+  };
+}
+function trail(camera: number, world: number) {
+  const edge = (side: number) =>
+    Array.from({ length: 101 }, (_, i) => {
+      const { x, y, scale } = point(camera - 2 + i * 0.085, camera, world);
+      return (x + side * scale * 5).toFixed(2) + "," + y.toFixed(2);
+    });
+  return "M" + edge(1).join(" L") + " L" + edge(-1).reverse().join(" L") + " Z";
+}
+
 export function Journey({
   solved,
-  large = false,
-  begin,
+  open,
+  preview,
 }: {
   solved: number;
-  large?: boolean;
-  begin?: () => void;
+  open?: () => void;
+  preview?: number;
 }) {
-  const current = Math.floor(solved / worldSize);
-  const [offset, go] = useState(0);
-  const world = current + offset;
-  const [detail, setDetail] = useState<number | null>(null);
-  const map = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const ctx = gsap.context(() => {
-        gsap.from(".player", { y: -18, duration: 0.5, ease: "bounce.out" });
-      }, map);
-      return () => ctx.revert();
+  const active = currentWorld(solved);
+  const world = preview ?? active;
+  const [title, sky, mist] = worlds[world];
+  const count = solved % stages;
+  const done = solved >= worlds.length * stages || world < active;
+  const stage = world === active ? count : done ? stages : 0;
+  const prior = useRef(solved);
+  const [travel, setTravel] = useState(1);
+  const [note, tell] = useState("");
+  useLayoutEffect(() => {
+    tell("");
+    if (
+      preview !== undefined ||
+      prior.current + 1 !== solved ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      prior.current = solved;
+      setTravel(1);
+      return;
     }
-  }, [world, solved]);
-  const stage = world % worlds.length;
-  const progress = Math.max(0, Math.min(solved - world * worldSize, worldSize));
-  const base = Math.min(progress, worldSize - 6);
+    prior.current = solved;
+    const frame = { progress: 0 };
+    setTravel(0);
+    const move = gsap.to(frame, {
+      progress: 1,
+      duration: 1.15,
+      ease: "power2.inOut",
+      onUpdate: () => setTravel(frame.progress),
+    });
+    return () => {
+      move.kill();
+    };
+  }, [solved, preview]);
+  const camera = Math.min(stage, stages - 1) - 1 + travel;
+  const path = trail(camera, world);
+  const jump = Math.min(1, travel * 1.7);
+  const pawn = point(stage - 1 + jump, camera, world);
   return (
-    <div className={"atlas stage" + stage + (large ? " large" : "")}>
-      {large && (
-        <div className="journeyTitle">
-          <button
-            aria-label="Previous world"
-            disabled={world === 0}
-            onClick={() => {
-              go(offset - 1);
-              setDetail(null);
-            }}
-          >
-            <ChevronLeft />
-          </button>
-          <div>
-            <small>World {world + 1}</small>
-            <h2>{worlds[stage]}</h2>
-          </div>
-          <button
-            aria-label="Next world"
-            disabled={offset >= 2}
-            onClick={() => {
-              go(offset + 1);
-              setDetail(null);
-            }}
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      )}
-      <div className="terrain" ref={map}>
-        <div className="land" />
-        {preview.map(([x, y], i) => (
-          <div
-            key={i}
-            className="step ice"
-            style={{ top: y / 8 + "%", left: x / 5 + "%" }}
-          >
-            {i + 1}
-          </div>
-        ))}
-        {road.map(([x, y], i) => {
-          const number = base + i - 5;
-          if (number < 0) return null;
-          const n = number + world * worldSize;
-          const active = n === solved,
-            done = n < solved;
+    <section
+      className="journey"
+      aria-label={title + " map"}
+      style={{ "--sky": sky, "--mist": mist } as CSSProperties}
+    >
+      <div
+        className="landscape"
+        key={world}
+        style={{
+          backgroundImage:
+            "url(/map/world-" + String(world + 1).padStart(2, "0") + ".webp)",
+          transform: "scale(" + (1 + Math.sin(travel * Math.PI) * 0.028) + ")",
+        }}
+      />
+      <svg
+        viewBox="0 0 100 100"
+        className="trail"
+        preserveAspectRatio="none"
+        aria-hidden
+      >
+        <path
+          d={path}
+          fill="#b67930"
+          stroke="#744217"
+          strokeWidth=".65"
+          opacity=".48"
+        />
+        <path
+          d={path}
+          transform="translate(0 -.3)"
+          fill="#fce29a"
+          stroke="#ffefb2"
+          strokeWidth=".35"
+        />
+      </svg>
+      <div className="steps">
+        {Array.from({ length: stages + 6 }, (_, i) => {
+          if (i < camera - 0.94 || i > camera + 5.4) return null;
+          const { x, y, scale } = point(i, camera, world);
+          const current = stage === i && active === world;
+          const reached = i < stage;
+          const level = (i % stages) + 1;
+          const label =
+            "Stage " +
+            level +
+            (current ? " current" : reached ? " complete" : " locked");
           return (
             <button
-              key={n}
-              aria-label={
-                "Stage " +
-                (n + 1) +
-                (done ? " complete" : active ? " current" : " locked")
-              }
+              key={i}
               className={
-                "step " +
-                (active
-                  ? "active"
-                  : done
-                    ? "done"
-                    : number % 2 === 0
-                      ? "bronze"
-                      : "gold")
+                "medal " +
+                (current
+                  ? "here"
+                  : reached
+                    ? "earned"
+                    : i >= stages
+                      ? "beyond"
+                      : "")
               }
-              style={{ top: y / 8 + "%", left: x / 5 + "%" }}
-              onClick={() =>
-                active && begin ? begin() : setDetail(n === detail ? null : n)
+              aria-label={label}
+              style={
+                {
+                  "--factor": scale,
+                  left: x + "%",
+                  top: y + "%",
+                  opacity: Math.min(1, (94 - y) / 9),
+                  zIndex: 30 - i,
+                } as CSSProperties
               }
+              onClick={() => tell(note ? "" : label)}
             >
-              {active ? (
-                <span className="player" />
-              ) : done ? (
-                <Check strokeWidth={4.5} size="48%" />
-              ) : (
-                number + 1
-              )}
+              <span>{reached ? <Check strokeWidth={4} /> : level}</span>
             </button>
           );
         })}
-        {detail !== null && (
-          <button className="mapNote" onClick={() => setDetail(null)}>
-            {detail < solved ? (
-              <>
-                <Star size={16} />
-                Stage {detail + 1} complete
-              </>
-            ) : detail === solved ? (
-              "Your current puzzle"
-            ) : (
-              <>
-                <LockKeyhole size={16} />
-                Solve {detail - solved} more to unlock stage {detail + 1}
-              </>
-            )}
+        {active === world && (
+          <div
+            className="walker"
+            style={{
+              left: pawn.x + "%",
+              top: pawn.y - Math.sin((jump * tau) / 2) * 7 + "%",
+              width: 22 * pawn.scale + "%",
+              height: "min(21%,24cqw)",
+              transform:
+                "translate(-50%,-84%) rotate(" +
+                Math.sin(jump * tau) * 9 +
+                "deg)",
+            }}
+          />
+        )}
+      </div>
+      <div className="worldTitle">
+        <span className="worldNo">
+          <Flag size={17} fill="currentColor" />
+          {preview === undefined ? count + 1 + "/" + stages : world + 1}
+        </span>
+        <h2>{title}</h2>
+        {open && (
+          <button className="seeMaps" aria-label="Explore maps" onClick={open}>
+            <Expand size={19} />
           </button>
         )}
       </div>
-      {large && (
-        <p className="p-3 text-center text-sm">
-          {progress} / {worldSize} stages complete
-        </p>
+      {note && (
+        <button className="note" onClick={() => tell("")}>
+          {note}
+        </button>
       )}
-    </div>
+    </section>
+  );
+}
+
+export function Atlas({ solved }: { solved: number }) {
+  const active = currentWorld(solved);
+  const [index, show] = useState(active);
+  const completed = solved >= stages * worlds.length || index < active;
+  return (
+    <>
+      <h2>
+        <MapIcon />
+        Maps
+      </h2>
+      <Journey solved={solved} preview={index} />
+      <div className="worldChooser">
+        <button
+          className="tool"
+          aria-label="Previous map"
+          onClick={() => show((index + worlds.length - 1) % worlds.length)}
+        >
+          <ChevronLeft />
+        </button>
+        <div>
+          <b>
+            Map {index + 1} of {worlds.length}
+          </b>
+          <p>
+            {index === active ? (
+              "Stage " + ((solved % stages) + 1) + " of " + stages
+            ) : completed ? (
+              "Completed"
+            ) : (
+              <>
+                <LockKeyhole size={13} /> {index * stages - solved} solves to
+                unlock
+              </>
+            )}
+          </p>
+        </div>
+        <button
+          className="tool"
+          aria-label="Next map"
+          onClick={() => show((index + 1) % worlds.length)}
+        >
+          <ChevronRight />
+        </button>
+      </div>
+      {index !== active && (
+        <button className="backTo" onClick={() => show(active)}>
+          Return to {worldName(solved)}
+        </button>
+      )}
+    </>
   );
 }
