@@ -10,6 +10,7 @@ export function Dialog({
   label: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
@@ -20,8 +21,12 @@ export function Dialog({
       aria-label={label}
       ref={ref}
       onCancel={close}
+      onPointerDown={(e) => {
+        // A touch ending on the board may open this dialog before its click arrives.
+        pressedBackdrop.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (pressedBackdrop.current && e.target === ref.current) close();
       }}
     >
       <div className="inner">

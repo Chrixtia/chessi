@@ -293,8 +293,13 @@ test("underpromotion selector and queen promotion", async ({ page }) => {
   );
   const { button, square, start, snap } = ui(page);
   await start();
-  await square("d7").click();
-  await square("d8").click();
+  if (test.info().project.name === "mobile") {
+    await square("d7").tap();
+    await square("d8").tap();
+  } else {
+    await square("d7").click();
+    await square("d8").click();
+  }
   await expect(page.locator(".promotion img")).toHaveCount(4);
   await expect(button("Promote to queen").locator("img")).toHaveAttribute(
     "src",
