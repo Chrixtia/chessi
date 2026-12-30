@@ -215,9 +215,46 @@ test("every biome has its own image and the selector wraps", async ({
   await button("Stage 3 locked").click();
   await expect(page.getByRole("status")).toContainText("50 XP");
   await snap("17-locked");
-  await page.locator(".scrollMap").evaluate((el) => (el.scrollTop = 550));
-  await expect(page.getByRole("status")).toContainText("Stage 6");
+  await expect(
+    page.getByRole("button", { name: /^(Previous|Next) square$/ }),
+  ).toHaveCount(0);
+  const map = page.locator(".scrollMap");
+  const scrollTop = () => map.evaluate((el) => el.scrollTop);
+  const { width, height } = page.viewportSize()!;
+  const x = Math.round(width / 2);
+  // Start on the terrain, then reverse over the fixed result card.
+  async function scroll(y: number, distance: number) {
+    if (test.info().project.name === "desktop") {
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, distance);
+      return;
+    }
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let i = 1; i <= 6; i++) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y - Math.round((distance * i) / 6) }],
+      });
+    }
+    // Hold the finger still before release so momentum doesn't affect the next gesture.
+    await page.waitForTimeout(180);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await client.detach();
+  }
+  await scroll(Math.round(height * 0.6), 280);
+  await expect.poll(scrollTop).toBeGreaterThan(200);
+  await expect(page.getByRole("status")).toHaveText(/Stage [3-9] of 20/);
   await snap("18-scrolled");
+  const before = await scrollTop();
+  await scroll(height - 155, -110);
+  await expect.poll(scrollTop).toBeLessThan(before - 50);
   await button("Find my pawn").click();
   await expect(page.getByRole("status")).toContainText("Stage 1 of");
   await expect(page.locator("dialog")).toHaveCount(0);

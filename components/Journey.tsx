@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Crosshair,
   Crown,
   Flag,
@@ -214,102 +213,99 @@ export function Journey({
                 </div>
               )}
             </div>
+            <div className="mapTop">
+              <div className="worldTitle">
+                <button
+                  aria-label="Previous map"
+                  onClick={() =>
+                    travel(
+                      ((world + worlds.length - 1) % worlds.length) * stages,
+                    )
+                  }
+                >
+                  <ChevronLeft />
+                </button>
+                <div>
+                  <small>
+                    <Flag size={14} /> Map {world + 1} of {worlds.length}
+                    {active.lap > 0 ? " · Lap " + (active.lap + 1) : ""}
+                  </small>
+                  <h2>{name}</h2>
+                </div>
+                <button
+                  aria-label="Next map"
+                  onClick={() => travel(nextWorld * stages)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+              <div className="mapStatus" role="status">
+                {selected !== undefined ? (
+                  "Stage " +
+                  (selected + 1) +
+                  " · " +
+                  (offset + selected > current
+                    ? xpAt(world, selected) - localXP + " XP to unlock"
+                    : offset + selected === current
+                      ? "Current"
+                      : "Complete")
+                ) : world > active.world ? (
+                  <>
+                    <LockKeyhole size={15} />
+                    {xpAt(world) - localXP} XP to unlock
+                  </>
+                ) : world < active.world ? (
+                  "Map complete"
+                ) : (
+                  "Stage " + (level + 1) + " of " + stages
+                )}
+              </div>
+            </div>
+            <div className="mapCard">
+              <div>
+                <h2>{title}</h2>
+                <p>{reward}</p>
+              </div>
+              <div className="mapXP">
+                <Star fill="currentColor" size={17} />
+                {xp} XP
+                <div className="track">
+                  <span
+                    style={{
+                      width:
+                        jump < 1
+                          ? "100%"
+                          : (active.remainder / tileXP) * 100 + "%",
+                    }}
+                  />
+                </div>
+                <span>
+                  {jump < 1 ? squareCost(previous.world) : active.remainder} /{" "}
+                  {jump < 1 ? squareCost(previous.world) : tileXP} XP
+                </span>
+              </div>
+              <div className="controls">
+                <button className="primary" onClick={next}>
+                  {gain ? "Next puzzle" : "Back to start"} <ArrowRight />
+                </button>
+                <button
+                  className="tool"
+                  aria-label="Find my pawn"
+                  title="Find my pawn"
+                  onClick={() => travel(current)}
+                >
+                  <Crosshair />
+                </button>
+                <button
+                  className="tool"
+                  aria-label="Statistics"
+                  onClick={stats}
+                >
+                  <ChartColumn />
+                </button>
+              </div>
+            </div>
           </section>
-        </div>
-      </div>
-      <div className="mapTop">
-        <div className="worldTitle">
-          <button
-            aria-label="Previous map"
-            onClick={() =>
-              travel(((world + worlds.length - 1) % worlds.length) * stages)
-            }
-          >
-            <ChevronLeft />
-          </button>
-          <div>
-            <small>
-              <Flag size={14} /> Map {world + 1} of {worlds.length}
-              {active.lap > 0 ? " · Lap " + (active.lap + 1) : ""}
-            </small>
-            <h2>{name}</h2>
-          </div>
-          <button
-            aria-label="Next map"
-            onClick={() => travel(nextWorld * stages)}
-          >
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="mapStatus" role="status">
-          {selected !== undefined ? (
-            "Stage " +
-            (selected + 1) +
-            " · " +
-            (offset + selected > current
-              ? xpAt(world, selected) - localXP + " XP to unlock"
-              : offset + selected === current
-                ? "Current"
-                : "Complete")
-          ) : world > active.world ? (
-            <>
-              <LockKeyhole size={15} />
-              {xpAt(world) - localXP} XP to unlock
-            </>
-          ) : world < active.world ? (
-            "Map complete"
-          ) : (
-            "Stage " + (level + 1) + " of " + stages
-          )}
-        </div>
-      </div>
-      <div className="mapTools">
-        <button
-          aria-label="Previous square"
-          disabled={camera === 0}
-          onClick={() => travel(Math.round(camera) - 1)}
-        >
-          <ChevronUp />
-        </button>
-        <button aria-label="Find my pawn" onClick={() => travel(current)}>
-          <Crosshair />
-        </button>
-        <button
-          aria-label="Next square"
-          disabled={camera === total - 1}
-          onClick={() => travel(Math.round(camera) + 1)}
-        >
-          <ChevronDown />
-        </button>
-      </div>
-      <div className="mapCard">
-        <div>
-          <h2>{title}</h2>
-          <p>{reward}</p>
-        </div>
-        <div className="mapXP">
-          <Star fill="currentColor" size={17} />
-          {xp} XP
-          <div className="track">
-            <span
-              style={{
-                width:
-                  jump < 1 ? "100%" : (active.remainder / tileXP) * 100 + "%",
-              }}
-            />
-          </div>
-          <span>
-            {jump < 1 ? squareCost(previous.world) : active.remainder} /{" "}
-            {jump < 1 ? squareCost(previous.world) : tileXP} XP
-          </span>
-        </div>
-        <div className="controls">
-          <button className="primary" onClick={next}>
-            {gain ? "Next puzzle" : "Back to start"} <ArrowRight />
-          </button>
-          <button className="tool" aria-label="Statistics" onClick={stats}>
-            <ChartColumn />
-          </button>
         </div>
       </div>
     </div>
