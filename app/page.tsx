@@ -51,6 +51,7 @@ import {
   purchase,
   boards,
   isBoard,
+  isSet,
   pawnStyle,
   pieceSets,
   type Style,
@@ -318,8 +319,10 @@ export default function Home() {
     if (isBoard(item)) return setPrefs({ ...prefs, theme: item });
     const updated = purchase(profile, item);
     if (!updated.owned?.includes(item)) return;
-    if (item in pieceSets) setProfile({ ...updated, pieces: item });
-    else setProfile({ ...updated, pawn: item });
+    if (isSet(item)) {
+      setProfile({ ...updated, pieces: item });
+      setPrefs({ ...prefs, theme: pieceSets[item].color });
+    } else setProfile({ ...updated, pawn: item });
   }
   const skin = boards[prefs.theme as keyof typeof boards];
   const pawn = pawnStyle(profile.pawn);
@@ -660,7 +663,7 @@ export default function Home() {
                 Settings
               </h2>
               <label>
-                Board theme
+                Board color
                 <select
                   value={prefs.theme}
                   onChange={(e) => {

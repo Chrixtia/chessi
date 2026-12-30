@@ -222,40 +222,100 @@ def knight(body, trim, mane):
         )
 
 
+def jewel(x, y, z, radius, col):
+    b.ops.mesh.primitive_ico_sphere_add(
+        subdivisions=1, radius=radius, location=(x, y, z)
+    )
+    finish(b.context.object, col)
+
+
 def chessman(piece, body, trim, foot, style):
-    if piece == "N":
-        knight(body, trim, foot)
-        return
     pawn = piece == "P"
     r = 17 if pawn else 21
-    top = {"K": 35, "Q": 34, "B": 30, "R": 31, "P": 23}[piece]
-    band(r, 0, 4, foot)
-    lathe(body, [(r, 3), (r, 6), (r - 3, 9), (r - 4, 11)], 1)
-    band(r - 3, 9, 2.7, trim)
+    top = {"K": 35, "Q": 34, "B": 30, "R": 31, "P": 23, "N": 32}[piece]
+    ice = style == "alpine"
+    jade = style == "jade"
+    gem = {"alpine": "31bcff", "jade": "5ee59a", "regal": "d52c52"}[style]
+    sides = 8 if ice else 48
+    if piece == "N":
+        knight(body, trim, foot)
+        for i in range(3):
+            if ice:
+                relief(
+                    "Ice crest",
+                    [
+                        (6 + i * 4, 48 - i * 6),
+                        (12 + i * 5, 57 - i * 6),
+                        (12 + i * 4, 38 - i * 6),
+                    ],
+                    5,
+                    trim,
+                    0.45,
+                )
+            else:
+                ball(8 + i * 4, -5, 48 - i * 5, (3, 2, 4), trim)
+        jewel(-4, -8, 31, 3.4, gem)
+        band(23, 0, 2.2, trim)
+        return
+    lathe(foot, [(r - 1, 0), (r + 1, 1.6), (r, 4)], 0.45, sides)
+    lathe(body, [(r, 3), (r, 6), (r - 4, 10), (r - 5, 11)], 0.6, sides)
+    lathe(trim, [(r + 0.6, 4), (r + 0.6, 6.5), (r - 1, 7.2)], 0.4, sides)
     neck = 7 if pawn else 9
     if piece == "R":
-        lathe(body, [(16, 11), (13, 20), (13, top)], 0.65)
+        neck = 12
+    if ice:
+        lathe(body, [(r - 3, 9), (neck, top - 5), (neck + 5, top)], 0.35, 8)
+        for i in range(8):
+            a = i * pi / 4
+            x, y = cos(a), sin(a)
+            relief_obj = box(
+                (x * (r - 5), y * (r - 5), 12),
+                (2, 3, 10 if pawn else 15),
+                trim,
+                0.35,
+                a,
+            )
+            relief_obj.rotation_euler.y = -0.35
+        lathe(
+            trim, [(neck + 6, top - 2), (neck + 7, top), (neck + 3, top + 3)], 0.25, 8
+        )
+    elif jade:
+        lathe(body, [(r - 6, 9), (neck, 15), (neck - 2, top - 4), (neck + 5, top)], 1)
+        for i in range(10):
+            a = i * pi / 5
+            leaf = ball(
+                (r - 9) * cos(a), (r - 9) * sin(a), 11, (4, 4, 6 if pawn else 8), body
+            )
+            leaf.rotation_euler = (0, 0.55, a)
+        band(neck + 5, top - 1, 3, trim)
+        band(neck + 2, top - 5, 3, body)
     else:
         lathe(
             body,
-            [
-                (r - 5, 11),
-                (neck + 2, 14),
-                (neck, top - 6),
-                (neck + 1, top - 2),
-                (neck + 4, top),
-            ],
-            0.8,
-            10 if style == "alpine" else 56,
+            [(r - 3, 9), (r - 4, 12), (neck, 16), (neck - 2, top - 4), (neck + 5, top)],
+            0.75,
+            16,
         )
-    band(neck + 5, top - 1, 3.5, trim)
-    if style == "regal" and not pawn:
-        ball(0, -neck, top - 9, (2.6, 1.3, 3.3), trim)
+        band(r - 3, 9, 2.8, trim)
+        band(neck + 5, top - 1, 4, trim)
+        for i in range(8):
+            a = i * pi / 4
+            x, y = cos(a), sin(a)
+            ball((r - 4) * x, (r - 4) * y, 8, 1.9, trim)
+        ball(0, -neck, top - 7, (4.6, 1.8, 5.6), trim)
+    jewel(0, -neck - 1.5, top - 7, 3.75, gem)
     if pawn:
-        ball(0, 0, 35, 11.7, body)
+        if ice:
+            lathe(body, [(6, 25), (13, 32), (12, 40), (6, 46), (1, 48)], 0.6, 8)
+        else:
+            ball(0, 0, 35, 11.7, body)
+        if jade:
+            band(11, 27, 2.7, trim)
+        if style == "regal":
+            band(11.9, 33, 2, trim)
     elif piece == "B":
-        lathe(body, [(9, 32), (13, 37), (13, 41), (10, 46), (3, 54)], 1.6)
-        ball(0, 0, 55, 3.5, trim)
+        lathe(body, [(9, 32), (14, 37), (13, 43), (8, 48), (2, 55)], 1, sides)
+        jewel(0, 0, 56, 4.2, trim)
         slot = box((4, -10, 45), (2.7, 5, 14), trim if foot == "14162b" else foot, 0.8)
         slot.rotation_euler.y = radians(34)
     elif piece == "Q":
@@ -266,9 +326,11 @@ def chessman(piece, body, trim, foot, style):
             tine = box((16 * x, 16 * y, 49), (4.5, 5.2, 10), body, 1.4)
             tine.rotation_euler = (radians(-18), 0, a - pi / 2)
             ball(17.5 * x, 17.5 * y, 54, 2.8, trim)
-        ball(0, 0, 50, 6, trim)
+        jewel(0, 0, 54, 7, gem)
     elif piece == "K":
         lathe(body, [(10, 37), (15, 41), (15, 44), (9, 48), (5, 49)], 1.4)
+        band(15, 41, 2.5, trim)
+        jewel(0, -4, 54, 3.5, gem)
         relief(
             "Cross",
             [
@@ -291,6 +353,7 @@ def chessman(piece, body, trim, foot, style):
         )
     elif piece == "R":
         lathe(body, [(14, 33), (19, 37), (19, 43), (14, 43), (14, 41)], 0.7)
+        band(19.5, 36, 2.5, trim)
         for i in range(8):
             a = i * pi / 4
             box((16 * cos(a), 16 * sin(a), 46), (6, 8, 9), body, 0.65, a)
@@ -348,9 +411,9 @@ def branding():
 
 def sets():
     palettes = {
-        "alpine": ("edf6ff", "163052", "58c7ff"),
-        "jade": ("d6ffdf", "094842", "2bedad"),
-        "regal": ("ffe8bb", "451333", "ffca38"),
+        "alpine": ("eefaff", "132952", "69c9ff"),
+        "jade": ("e8ffdd", "065047", "b8d771"),
+        "regal": ("ffe8b9", "41152d", "ffca38"),
     }
     for style, (white, black, trim) in palettes.items():
         for side, body in [("b", black), ("w", white)]:

@@ -43,9 +43,15 @@ Choose **Start** and watch the opening move. Click or drag to play the best cont
 
 Right-drag on the board to draw an orange arrow. Shift, Ctrl and Alt select green, red and blue. Right-click to mark a square. Repeat a mark to remove it or left-click to clear. Knight moves bend along the longer leg first. The second hint uses the same geometry, and a failed move has a red arrow.
 
-The loading bar fills for 2.5 seconds while settings and artwork load. The splash then fades away as the pieces land on the board. Reduced motion skips the transition. A checkerboard remains playable even if the board artwork fails to load. Stockfish loads separately when analysis is needed.
+The loading bar fills for 0.8 seconds while settings and artwork load. The splash then fades away as the pieces land on the board. Reduced motion skips the transition. A checkerboard remains playable even if the board artwork fails to load. Stockfish loads separately when analysis is needed.
 
-New Year colors and fireworks run each year from January 1 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
+New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
+
+### Board and piece sets
+
+In **Shop → Chess sets**, use the 3D button to inspect a set before buying. Drag the board or move the rotation slider. Alpine (30 gems) pairs faceted ice with silver trim, Jade (75 gems) has lotus carvings and veined stone, and Regal (160 gems) uses rosewood, brass and garnets. Each set includes a matching frame and pieces. Owners of earlier piece sets get the matching board automatically. Equipping a set selects its suggested palette. Change it under **Colors** or **Settings → Board color** without spending gems or swapping pieces.
+
+Three.js loads on demand for the collectible boards. The camera looks down during play and the renderer draws only when needed. A Blender image keeps the board playable if WebGL or the model is unavailable.
 
 ### Sound effects
 
@@ -78,7 +84,7 @@ An even match is worth 5 Elo in either direction. Overcoming a harder puzzle ear
 
 ### Rewards and progression
 
-- Only clean solves earn **3–5 gems** and XP. Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to a base of 4 gems plus 0.1 per previous consecutive clean solve (up to 1 bonus gem), round to whole gems and limit the result to 3–5. Apply the same multiplier to 25 XP and round separately. All eleven boards are free in the style shop and Settings. Gems buy three chess sets and eight map pawns. Purchases equip immediately and remain available on this device. Merida and Pine remain free. The saved `points` balance carries over unchanged.
+- Only clean solves earn **3–5 gems** and XP. Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to a base of 4 gems plus 0.1 per previous consecutive clean solve (up to 1 bonus gem), round to whole gems and limit the result to 3–5. Apply the same multiplier to 25 XP and round separately. All eleven board colors are free in the style shop and Settings. Gems buy three matching board and piece sets and eight map pawns. Purchases equip immediately and remain available on this device. Merida and Pine remain free. The saved `points` balance carries over unchanged.
 - Only the player's turns count toward a 15-second target per move. Menus count during a turn. Automatic replies and analysis pause the clock. Speed is 1 through the target, then `sqrt(target / elapsed seconds)` with a floor of 0.6. Time affects rewards only.
 - Each of the 15 worlds has 20 squares. Squares cost 25 XP in Pinecrest, increasing by 5 XP per world to 95 XP in Crown Citadel. Partial progress carries over. Every four squares grant one level. At level 76 (18,000 XP) the scenery repeats and accumulated rewards continue.
 - Statistics show the clean solve rate across all rated attempts, best streak, Stockfish checks, moves within 150 centipawns of the line and recent results. Older assisted and skipped entries remain readable. The Elo graph plots up to 30 completed ratings starting at placement puzzle five. Drag across it or use the arrow keys to inspect each rating. A pending penalty enters the graph only after the puzzle ends.
@@ -95,7 +101,8 @@ The map models and the five collectible pawns are built in Blender. Run `sh art/
 
 ## Modules and licensing
 
-- Run `blender -b --python-exit-code 1 -P art/boards.py` to rebuild the eleven board renders and shop previews. Set `BOARD=walnut` to render one finish or `SAVE=1` to keep editable Blender scenes. The camera spans 8.64 units, with a 0.32-unit frame on each side of the playable grid.
+- Run `blender -b --python-exit-code 1 -P art/boards.py` to rebuild the eleven classic board colors and shop previews. Set `BOARD=walnut` to render one finish or `SAVE=1` to keep editable Blender scenes. The camera spans 8.64 units, with a 0.32-unit frame on each side of the playable grid.
+- Use `SET=alpine SAVE=1 blender -b --python-exit-code 1 -P art/collections3d.py` for a collectible board, its GLB mesh, neutral texture and shop thumbnail. Substitute `jade` or `regal` for the other finishes. The 9-unit model has a half-unit frame around the playing area.
 - Use `blender -b --python-exit-code 1 -P art/studio.py` to render the Alpine, Jade and Regal sets, app icons and firework mask. The board, promotion picker and turn indicator default to [Merida](https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida) by Armando Hernandez Marroquin. The unmodified SVGs are in `public/merida/` under [GPLv2 or later](public/merida/COPYING.txt). See [source and attribution](public/merida/NOTICE.txt).
 
 - `lib/game.ts` handles matching, scoring and chess positions. `lib/engine.ts` owns the isolated UCI worker. `components/` contains the board, profile, map and dialog. `app/page.tsx` orchestrates the session.

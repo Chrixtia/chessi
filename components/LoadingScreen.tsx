@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { newYearDays } from "../lib/season";
+import { newYearDays, newYearStart } from "../lib/season";
 import { Firework } from "./NewYear";
 import "./loading.css";
 
 // Static exports have no request-time local clock. Choose the first paint
 // before the app bundle arrives. useNewYear takes over after hydration.
-const loadMs = 2500;
+const loadMs = 800;
 const firstPaint = `{
   const splash = document.currentScript.parentElement;
   performance.mark("chessi-launch");
   setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
   const today = new Date();
-  if (today.getMonth() === 0 && today.getDate() <= ${newYearDays}) {
+  if (today.getMonth() === 11 && today.getDate() >= ${newYearStart}) {
+    splash.dataset.year = today.getFullYear() + 1;
+  } else if (today.getMonth() === 0 && today.getDate() <= ${newYearDays}) {
     splash.dataset.year = today.getFullYear();
   }
 }`;

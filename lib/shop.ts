@@ -27,10 +27,31 @@ export const pawns = {
   },
 };
 export const pieceSets = {
-  Alpine: { cost: 30, dir: "alpine" },
-  Jade: { cost: 75, dir: "jade" },
-  Regal: { cost: 160, dir: "regal" },
-};
+  Alpine: {
+    cost: 30,
+    dir: "alpine",
+    color: "Glacier",
+    material: "Faceted ice · silver trim",
+  },
+  Jade: {
+    cost: 75,
+    dir: "jade",
+    color: "Lagoon",
+    material: "Veined stone · carved lotus",
+  },
+  Regal: {
+    cost: 160,
+    dir: "regal",
+    color: "Midnight",
+    material: "Rosewood · brass and garnet",
+  },
+} as const;
+
+export type SetName = keyof typeof pieceSets;
+export function isSet(name?: string): name is SetName {
+  return !!name && Object.hasOwn(pieceSets, name);
+}
+
 export const catalog = { ...pawns, ...pieceSets };
 export type Item = keyof typeof catalog;
 export type Style = Item | "Pine" | "Merida" | keyof typeof boards;
@@ -50,8 +71,8 @@ export function pieceSource(
   type: string,
 ) {
   const file = color + type.toUpperCase();
-  if (set && Object.hasOwn(pieceSets, set)) {
-    const { dir } = pieceSets[set as keyof typeof pieceSets];
+  if (isSet(set)) {
+    const { dir } = pieceSets[set];
     return `/pieces/${dir}/${file}.webp`;
   }
   return `/merida/${file}.svg`;

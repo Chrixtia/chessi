@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { initial } from "../lib/game";
 
-for (const day of [1, 7, 8]) {
+for (const day of [-1, 1, 7, 8]) {
   test(
-    "first paint and playable board on January " + day,
+    "first paint and playable board on " +
+      (day === -1 ? "December 30" : "January " + day),
     async ({ page }, info) => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -103,7 +104,7 @@ test("delayed equipped art cannot trap the player", async ({ page }) => {
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
 });
 
-test("the splash fills for 2.5 seconds before the pieces land", async ({
+test("the splash fills for 0.8 seconds before the pieces land", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -126,7 +127,7 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
       attributeFilter: ["data-revealing"],
     });
   });
-  // A delayed app bundle must not extend the 2.5-second splash.
+  // A delayed app bundle must not extend the 0.8-second splash.
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -139,7 +140,7 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
   try {
     await expect(page.locator(".launchMeter span")).toHaveCSS(
       "animation-duration",
-      "2.5s",
+      "0.8s",
     );
     await expect(page.locator(".launch")).toHaveAttribute(
       "data-revealing",
@@ -155,8 +156,8 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
     const duration = await page.evaluate(
       () => performance.measure("intro", "chessi-launch", "reveal").duration,
     );
-    expect(duration).toBeGreaterThanOrEqual(2498);
-    expect(duration).toBeLessThan(3000);
+    expect(duration).toBeGreaterThanOrEqual(798);
+    expect(duration).toBeLessThan(1300);
   } finally {
     release();
   }
