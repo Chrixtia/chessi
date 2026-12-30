@@ -52,7 +52,7 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await expect(button("Hint")).toBeEnabled();
   await expect(square("e4")).toHaveAttribute("aria-label", "e4 black knight");
   await expect(page.locator(".journey")).toHaveCount(0);
-  await expect(page.locator("nav,footer,header")).toHaveCount(0);
+  await expect(page.locator("header")).toContainText("Chessi");
   await expect(page.getByText(/skip|show move|review|solution/i)).toHaveCount(
     0,
   );
@@ -260,17 +260,37 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   await button("Statistics").click();
   await snap("16-empty-stats");
   await button("Close").click();
-  for (const width of [320, 390, 768, 815, 915, 1024, 1280, 1920]) {
-    await page.setViewportSize({ width, height: 800 });
-    const board = await page.locator(".board").boundingBox();
-    const panel = await page.locator("aside").boundingBox();
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [815, 800],
+    [844, 390],
+    [915, 800],
+    [1024, 800],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const bounds = async (selector: string) =>
+      (await page.locator(selector).boundingBox())!;
+    const board = await bounds(".board");
+    const header = await bounds("header");
+    const player = await bounds(".player");
+    const controls = await bounds("aside .controls");
+    const feedback = await bounds(".console");
+    expect(header.y + header.height).toBeLessThan(player.y);
+    expect(feedback.y + feedback.height).toBeLessThan(controls.y);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(height);
     if (width > 800) {
-      expect(panel!.height).toBeCloseTo(board!.height, 0);
-      expect(panel!.y).toBeCloseTo(board!.y, 0);
+      expect(player.x).toBeGreaterThan(board.x + board.width);
+      expect(player.y).toBeCloseTo(board.y, 0);
+      expect(feedback.y).toBeGreaterThan(player.y + player.height);
     } else {
-      expect(panel!.x).toBe(board!.x);
-      expect(panel!.width).toBe(board!.width);
-      expect(board!.x).toBeGreaterThanOrEqual(12);
+      expect(player.y + player.height).toBeLessThan(board.y);
+      expect(board.y + board.height).toBeLessThan(feedback.y);
+      expect(board.x).toBeGreaterThanOrEqual(12);
+      expect(controls.width).toBeCloseTo(board.width, 0);
     }
     expect(
       await page.evaluate(() => document.body.scrollWidth),
@@ -353,7 +373,7 @@ test("every biome has its own image and the selector wraps", async ({
     const image = "world-" + String(i + 1).padStart(2, "0");
     await expect(page.locator(".worldTitle")).toContainText(title);
     await page
-      .locator(".landscape img")
+      .locator(".landscape img[data-current]")
       .evaluate(async (img: HTMLImageElement, file) => {
         if (!img.src.includes(file)) throw new Error("Missing terrain " + file);
         await img.decode();
@@ -382,11 +402,69 @@ test("500 XP unlocks map two and other browsers stay at one", async ({
   await button("Explore maps").click();
   await expect(button("Stage 20 current")).toBeVisible();
   await snap("21-stage-20");
+  const scroll = page.locator(".scrollMap");
+  const canvas = page.locator(".landscape canvas");
+  const globe = await canvas.elementHandle();
+  const stage = button("Stage 20 current");
+  const startY = (await stage.boundingBox())!.y;
+  const destination = button("Stage 1 locked");
+  await expect(destination).toBeVisible();
+  // Both sides of the seam remain on the same globe when rolling forward
+  // and back. The stage should advance continuously through the midpoint.
+  await scroll.evaluate((el) => el.scrollBy(0, -55));
+  await expect(page.locator(".worldTitle")).toContainText("Cactus Canyon");
+  const midY = (await stage.boundingBox())!.y;
+  expect(midY).toBeGreaterThan(startY);
+  await scroll.evaluate((el) => el.scrollBy(0, -55));
+  await expect
+    .poll(async () => (await stage.boundingBox())!.y)
+    .toBeGreaterThan(midY + 10);
+  expect(await globe!.evaluate((el) => el.isConnected)).toBe(true);
+  await scroll.evaluate((el) => el.scrollBy(0, 110));
+  await expect
+    .poll(async () => (await stage.boundingBox())!.y)
+    .toBeCloseTo(startY, 0);
   await button("Back to start").click();
   await button("Start").click();
+  const flight = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const seen = new Set<string>();
+        function sample() {
+          const pawn = document.querySelector(".walker");
+          const terrain = document.querySelector(".landscape");
+          if (pawn && terrain) {
+            const rect = terrain.getBoundingClientRect();
+            const left =
+              (pawn.getBoundingClientRect().x +
+                pawn.getBoundingClientRect().width / 2 -
+                rect.x) /
+              rect.width;
+            const y =
+              (pawn.getBoundingClientRect().bottom - rect.y) / rect.height;
+            if (left < 0.36 && y > 0.63) seen.add("launch");
+            if (left > 0.36 && left < 0.48 && y < 0.56) seen.add("airborne");
+            if (
+              left > 0.49 &&
+              y > 0.66 &&
+              document
+                .querySelector(".worldTitle")
+                ?.textContent?.includes("Cactus Canyon")
+            ) {
+              seen.add("landed");
+              resolve([...seen]);
+              return;
+            }
+          }
+          requestAnimationFrame(sample);
+        }
+        sample();
+      }),
+  );
   await solve();
-  await expect(page.locator(".worldTitle")).toContainText("Cactus Canyon");
   await expect(page.getByText("Cactus Canyon unlocked!")).toBeVisible();
+  expect(await flight).toEqual(["launch", "airborne", "landed"]);
+  await expect(page.locator(".worldTitle")).toContainText("Cactus Canyon");
   await snap("22-unlocked");
   await button("Previous map").click();
   await expect(page.getByRole("status")).toHaveText("Map complete");
@@ -451,10 +529,10 @@ test("closing during engine analysis preserves the first miss", async ({
   await square("e5").click();
   await square("c6").click();
   await expect(page.getByText("Checking your move…")).toBeVisible();
-  await expect(page.getByTitle("Puzzle Elo")).toHaveText("983");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("983");
   await snap("24-analysis");
   await page.reload();
-  await expect(page.getByTitle("Puzzle Elo")).toHaveText("983");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("983");
   await ui(page).button("Start").click();
   await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
@@ -575,7 +653,7 @@ test("spend points on board and pawn styles and keep them after reload", async (
     "background-color",
     "rgb(205, 249, 239)",
   );
-  await expect(page.getByTitle("Points")).toHaveText("0");
+  await expect(page.getByTitle("Points")).toHaveText("0Points");
   await button("Explore maps").click();
   await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
 });

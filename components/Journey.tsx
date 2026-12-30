@@ -23,7 +23,7 @@ import {
   worlds,
 } from "../lib/trail";
 
-import { Globe, tile } from "./Globe";
+import { Globe, tile, worldAt, scenery } from "./Globe";
 
 const stride = 110;
 const end = stages * worlds.length - 1;
@@ -51,55 +51,107 @@ export function Journey({
   const previous = progress(xp - gain);
   const tileXP = squareCost(active.world);
   const localXP = xp % lapXP;
-  const current = active.world * stages + active.stage;
+  const lapStart = active.lap * (end + 1);
+  const current = active.step - lapStart;
+  const crossing = active.world !== previous.world;
+  const distance = active.step - previous.step;
   const hopping = previous.step !== active.step;
   const viewport = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState(current);
+  const position = useRef({ step: current });
+  const roll = useRef<gsap.core.Tween | null>(null);
+  const flight = useRef<gsap.core.Tween | null>(null);
   const [jump, setJump] = useState(1);
   const [selected, select] = useState<number>();
   useLayoutEffect(() => {
     const el = viewport.current!;
     el.scrollTop = scrollPosition(current);
+    return () => {
+      roll.current?.kill();
+    };
+  }, [current]);
+  useLayoutEffect(() => {
     if (!hopping || reduced()) return;
     const motion = { t: 0 };
     setJump(0);
     const tween = gsap.to(motion, {
       t: 1,
-      delay: 0.35,
-      duration: 0.95,
-      ease: "power2.inOut",
+      delay: crossing ? 0.55 : 0.35,
+      duration: crossing ? 1.25 : 0.95,
+      ease: "sine.inOut",
       onUpdate: () => setJump(motion.t),
     });
+    flight.current = tween;
     return () => {
       tween.kill();
     };
-  }, [current, hopping]);
-  function travel(step: number) {
-    viewport.current?.scrollTo({
-      top: scrollPosition(step),
-      behavior:
-        reduced() || Math.abs(step - camera) >= stages ? "instant" : "smooth",
+  }, [current, hopping, crossing]);
+  function scroll(step: number) {
+    select(undefined);
+    if (step !== current && jump < 1) flight.current?.progress(1);
+    roll.current?.kill();
+    if (reduced() || step === position.current.step) {
+      position.current.step = step;
+      setCamera(step);
+      return;
+    }
+    // Interpolate wheel notches and short flicks so a single large delta
+    // cannot skip all the frames showing both biomes.
+    roll.current = gsap.to(position.current, {
+      step,
+      duration: 0.24,
+      ease: "power1.out",
+      onUpdate: () => setCamera(position.current.step),
     });
   }
-  const world = Math.floor((camera + 0.5) / stages);
-  const offset = world * stages;
-  const [name, sky, mist] = worlds[world];
-  const view = camera - offset - (1 - jump);
-  const level = Math.round(camera) - offset;
+  function travel(step: number) {
+    const el = viewport.current!;
+    if (Math.abs(step - camera) > 4) {
+      // Distant map shortcuts should not spin through hundreds of stages.
+      roll.current?.kill();
+      position.current.step = step;
+      setCamera(step);
+      select(undefined);
+      if (!reduced())
+        el.querySelector(".landscape")?.animate(
+          [
+            { opacity: 0.3, transform: "translateY(-5%)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 380, easing: "ease-out" },
+        );
+    }
+    el.scrollTop = scrollPosition(step);
+    if (jump < 1) flight.current?.progress(1);
+  }
+  const view = lapStart + camera - (1 - jump) * distance;
+  const world = worldAt(Math.round(view));
+  const [name] = worlds[world];
+  const { world: source, next: destination, blend } = scenery(view);
+  function color(index: 1 | 2 | 4) {
+    return `color-mix(in srgb, ${worlds[source][index]}, ${worlds[destination][index]} ${blend * 100}%)`;
+  }
+  const level = Math.round(view) % stages;
   const nextWorld = (world + 1) % worlds.length;
-  const gate = tile(stages, view);
-  const pawnStep = active.stage;
-  const from = tile(pawnStep - 1, view),
-    to = tile(pawnStep, view);
+  const from = tile(previous.step, view),
+    to = tile(active.step, view);
   const arc = Math.sin(jump * Math.PI);
+  const first = Math.max(0, Math.ceil(view - 1.5));
+  const pawnX = from.x + (to.x - from.x) * jump;
+  const groundY = from.y + (to.y - from.y) * jump;
+  const selectedXP =
+    selected === undefined
+      ? 0
+      : Math.floor(selected / (end + 1)) * lapXP +
+        xpAt(worldAt(selected), selected % stages);
   return (
     <div
       className="atlas"
       style={
         {
-          "--sky": sky,
-          "--mist": mist,
-          "--ground": worlds[world][4],
+          "--sky": color(1),
+          "--mist": color(2),
+          "--ground": color(4),
         } as CSSProperties
       }
     >
@@ -109,19 +161,18 @@ export function Journey({
         aria-label="Scroll through journey"
         ref={viewport}
         onScroll={(e) => {
-          setCamera(
+          scroll(
             Math.max(
               0,
               Math.min(end, end - e.currentTarget.scrollTop / stride),
             ),
           );
-          select(undefined);
         }}
       >
         <div style={{ height: "calc(100% + " + end * stride + "px)" }}>
           <section className="journey" aria-label={name + " map"}>
-            <div className="landscape" key={world}>
-              <Globe world={world} view={view} />
+            <div className="landscape">
+              <Globe view={view} />
               <div className="rays" />
               {Array.from({ length: 28 }, (_, i) => (
                 <i
@@ -134,34 +185,38 @@ export function Journey({
                   }}
                 />
               ))}
-              {Array.from({ length: stages }, (_, i) => {
-                if (i < view - 1.5 || i > view + 3.75) return null;
-                const { x, y, scale } = tile(i, view);
-                const here = offset + i === current;
-                const earned = offset + i < current;
+              {Array.from({ length: 6 }, (_, n) => {
+                const step = first + n;
+                if (step > view + 3.75) return null;
+                const i = step % stages;
+                const { x, y, scale } = tile(step, view);
+                const here = step === active.step;
+                const earned = step < active.step;
+                const launch = jump < 1 && step === previous.step;
                 const label =
                   "Stage " +
                   (i + 1) +
                   (here ? " current" : earned ? " complete" : " locked");
                 return (
                   <button
-                    key={i}
+                    key={step}
                     className={
-                      "tile " + (here ? "here" : earned ? "earned" : "")
+                      "tile " +
+                      (here || launch ? "here" : earned ? "earned" : "")
                     }
                     aria-label={label}
                     style={
                       {
                         left: x + "%",
                         top: y + "%",
-                        zIndex: stages - i,
+                        zIndex: stages - n,
                         "--scale": scale,
                       } as CSSProperties
                     }
-                    onClick={() => select(selected === i ? undefined : i)}
+                    onClick={() => select(selected === step ? undefined : step)}
                   >
                     <span>
-                      {here ? null : earned ? (
+                      {here || launch ? null : earned ? (
                         <Check />
                       ) : i === stages - 1 ? (
                         <Crown />
@@ -169,41 +224,47 @@ export function Journey({
                         i + 1
                       )}
                     </span>
+                    {i === 0 && step > 0 && !here && !earned && (
+                      <Flag className="treasure" />
+                    )}
                     {!here && !earned && (i + 1) % 5 === 0 && (
                       <Gem className="treasure" />
                     )}
                   </button>
                 );
               })}
-              {view >= stages - 3 && (
-                <button
-                  className="gate"
-                  style={{ top: gate.y + "%" }}
-                  onClick={() => travel(nextWorld * stages)}
-                >
-                  <Flag fill="currentColor" size={16} />
-                  {worlds[nextWorld][0]} <ArrowRight size={16} />
-                </button>
+              {jump < 1 && (
+                <div
+                  className="landingShadow"
+                  style={{
+                    left: pawnX + "%",
+                    top: groundY + "%",
+                    opacity: arc * 0.45,
+                  }}
+                />
               )}
-              {world === active.world &&
-                pawnStep >= view - 1.5 &&
-                pawnStep <= view + 3.75 && (
-                  <div
-                    className="walker"
-                    style={{
-                      filter: pawnFilter
-                        ? pawnFilter + " drop-shadow(0 1cqw .4cqw #492d0959)"
-                        : undefined,
-                      left: from.x + (to.x - from.x) * jump + "%",
-                      top: from.y + (to.y - from.y) * jump - arc * 12 + "%",
-                      width: 19 * to.scale + "%",
-                      transform:
-                        "translate(-50%,-83%) rotate(" + arc * 9 + "deg)",
-                    }}
-                  >
-                    <ChevronDown />
-                  </div>
-                )}
+              {active.step >= view - 1.5 && active.step <= view + 3.75 && (
+                <div
+                  className="walker"
+                  style={{
+                    filter: pawnFilter
+                      ? pawnFilter + " drop-shadow(0 1cqw .4cqw #492d0959)"
+                      : undefined,
+                    left: pawnX + "%",
+                    top: groundY - arc * (crossing ? 20 : 12) + "%",
+                    width:
+                      19 *
+                        (from.scale * (1 - jump) +
+                          to.scale * jump +
+                          arc * 0.13) +
+                      "%",
+                    transform:
+                      "translate(-50%,-83%) rotate(" + arc * 9 + "deg)",
+                  }}
+                >
+                  <ChevronDown />
+                </div>
+              )}
               {hopping && jump === 1 && camera === current && (
                 <div
                   className="burst"
@@ -232,7 +293,7 @@ export function Journey({
                     <Flag size={14} /> Map {world + 1} of {worlds.length}
                     {active.lap > 0 ? " · Lap " + (active.lap + 1) : ""}
                   </small>
-                  <h2>{name}</h2>
+                  <h2 key={name}>{name}</h2>
                 </div>
                 <button
                   aria-label="Next map"
@@ -244,13 +305,15 @@ export function Journey({
               <div className="mapStatus" role="status">
                 {selected !== undefined ? (
                   "Stage " +
-                  (selected + 1) +
+                  ((selected % stages) + 1) +
                   " · " +
-                  (offset + selected > current
-                    ? xpAt(world, selected) - localXP + " XP to unlock"
-                    : offset + selected === current
+                  (selected > active.step
+                    ? selectedXP - xp + " XP to unlock"
+                    : selected === active.step
                       ? "Current"
                       : "Complete")
+                ) : jump < 1 && crossing ? (
+                  worlds[previous.world][0] + " → " + worlds[active.world][0]
                 ) : world > active.world ? (
                   <>
                     <LockKeyhole size={15} />
@@ -265,7 +328,7 @@ export function Journey({
             </div>
             <div className="mapCard">
               <div>
-                <h2>{title}</h2>
+                <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
                 <p>{reward}</p>
               </div>
               <div className="mapXP">
