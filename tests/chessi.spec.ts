@@ -537,7 +537,9 @@ test("opening formation moves pieces before the first turn", async ({
           const piece = document.querySelector('[data-square="f3"] img');
           if (piece && getComputedStyle(piece).transform !== "none")
             moved.add("queen");
-          const knight = document.querySelector('[data-square="e4"] img');
+          const knight = document.querySelector(
+            '[aria-label="e4 black knight"] img',
+          );
           if (knight && getComputedStyle(knight).transform !== "none")
             moved.add("knight");
           if (document.querySelector('[data-square="e4"]:enabled'))
@@ -556,6 +558,7 @@ test("spend points on board and pawn styles and keep them after reload", async (
 }) => {
   const { button } = ui(page);
   await page.goto("/");
+  await expect(button("Shop")).toBeEnabled();
   await page.evaluate(
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, points: 250 },
@@ -575,4 +578,17 @@ test("spend points on board and pawn styles and keep them after reload", async (
   await expect(page.getByTitle("Points")).toHaveText("0");
   await button("Explore maps").click();
   await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
+});
+
+test("a longer solve awards less Elo, points and XP on the same puzzle", async ({
+  page,
+}) => {
+  const { start, solve } = ui(page);
+  await start();
+  // Move only the wall clock. Animation timing and reply delays stay real.
+  await page.clock.setFixedTime(
+    new Date(await page.evaluate(() => Date.now() + 120000)),
+  );
+  await solve();
+  await expect(page.getByText("+9 Elo · +60 points · +15 XP")).toBeVisible();
 });
