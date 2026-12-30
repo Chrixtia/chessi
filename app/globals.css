@@ -483,6 +483,16 @@ aside .controls .tool {
   width: 32%;
   gap: 6px;
 }
+aside .controls .pass {
+  color: #ffdb91;
+  background: #51412c;
+}
+aside .controls:has(.pass) {
+  gap: 8px;
+}
+aside .controls:has(.pass) .tool {
+  width: 29%;
+}
 aside .controls .primary,
 aside .controls .tool {
   height: clamp(49px, 14cqw, 68px);

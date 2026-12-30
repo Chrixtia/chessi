@@ -6,6 +6,8 @@ import {
   clock,
   expectedScore,
   finish,
+  canPass,
+  passPuzzle,
   match,
   position,
   loadProfile,
@@ -25,7 +27,7 @@ test("first puzzle and clean rewards", () => {
   const win = finish(initial, p);
   assert.deepEqual(
     [win.rating, win.points, win.xp, win.streak, win.solved],
-    [1015, 100, 25, 1, 1],
+    [1015, 20, 25, 1, 1],
   );
   const next = match(win);
   assert.notEqual(next.id, p.id);
@@ -44,7 +46,7 @@ test("engine partial credit, retry protection, and hints", () => {
     finish(again, p).history[0].delta,
     again.rating - initial.rating,
   );
-  assert.equal(assist(miss, p, 0, true), miss);
+  assert.equal(assist(miss, p, 0, true).rating, miss.rating);
   assert.equal(match(loadProfile(JSON.stringify(miss))).id, p.id);
   assert.equal(finish(miss, p).xp, 10);
   assert.equal(loadProfile("{").rating, 1000);
@@ -88,9 +90,9 @@ test("the clock counts solver turns across reloads and ignores reply time", () =
 });
 test("shop charges only once and never spends Elo or XP", () => {
   assert.equal(purchase(initial, "Aurora"), initial);
-  const win = finish(initial, p);
+  const win = finish({ ...initial, points: 180 }, p);
   const bought = purchase(win, "Aurora");
-  assert.equal(bought.points, 0);
+  assert.equal(bought.points, 100);
   assert.equal(bought.rating, win.rating);
   assert.equal(bought.xp, win.xp);
   const another = finish(loadProfile(JSON.stringify(bought)), match(bought));
@@ -152,4 +154,59 @@ test("level costs grow across worlds and cap after the first lap", () => {
   });
   assert.equal(levelProgress(18000).level, 76);
   assert.equal(levelProgress(36001).level, 76);
+});
+
+test("lower awards preserve the streak cap, XP and earlier points", () => {
+  const win = finish({ ...initial, points: 130, streak: 6 }, p);
+  assert.equal(win.history[0].points, 26);
+  assert.equal(win.points, 156);
+  assert.equal(win.xp, 25);
+  assert.equal(finish({ ...initial, streak: 50 }, p).points, 30);
+  assert.equal(finish(assist(initial, p), p).points, 5);
+});
+
+test("only two hints unlock a pass, including across mistakes and reloads", () => {
+  const first = assist(
+    { ...initial, points: 40, xp: 25, streak: 2, solved: 2 },
+    p,
+    0,
+    true,
+  );
+  assert.equal(passPuzzle(first, p, 1000), first);
+  const retry = clock(assist(first, p), p, true, 1000);
+  assert.equal(canPass(retry, p), false);
+  const second = loadProfile(JSON.stringify(assist(retry, p, 0, true)));
+  assert.ok(canPass(second, p));
+  assert.equal(second.rating, retry.rating);
+  const passed = passPuzzle(second, p, 3500);
+  assert.deepEqual(
+    [passed.points, passed.xp, passed.solved, passed.streak, passed.rating],
+    [40, 25, 2, 0, second.rating],
+  );
+  assert.equal(passed.history[0].outcome, "skipped");
+  assert.equal(passed.history[0].delta, second.rating - initial.rating);
+  assert.equal(passed.history[0].seconds, 3);
+  assert.equal(passed.history[0].mistakes, 1);
+  assert.equal(passed.history[0].points, 0);
+  assert.equal(passed.history[0].xp, 0);
+  assert.equal(passed.assisted, false);
+  assert.equal(passed.penalty, 0);
+  assert.equal(passed.attempt, undefined);
+  assert.notEqual(match(passed).id, p.id);
+  assert.equal(passPuzzle(passed, p, 4500), passed);
+});
+
+test("a pass advances even when the puzzle pool resets", () => {
+  // The first puzzle would be the closest match again at this rating.
+  const player = { ...initial, rating: p.rating };
+  const result = finish(player, p).history[0];
+  const history = puzzles.slice(1).map(({ id }) => ({ ...result, id }));
+  const last = {
+    ...player,
+    history,
+    assisted: true,
+    attempt: { id: p.id, elapsed: 0, mistakes: 0, hints: 2 },
+  };
+  assert.equal(match(last).id, p.id);
+  assert.notEqual(match(passPuzzle(last, p, 1000)).id, p.id);
 });
