@@ -1,0 +1,10 @@
+Merida chess pieces by Armando Hernandez Marroquin
+GNU General Public License, version 2 or later (GPL-2.0-or-later).
+
+These twelve editable SVGs are distributed unmodified. The license is
+included in COPYING.txt in this directory.
+
+Source:
+https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida
+Attribution and licensing:
+https://github.com/lichess-org/lila/blob/afb84c4aa5a4133f671e19d6849b166e9284bd32/COPYING.md

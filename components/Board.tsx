@@ -34,7 +34,15 @@ export function Board({
     y: number;
     s: Square;
     el: HTMLElement;
+    image: HTMLImageElement | null;
   } | null>(null);
+  function clearDrag() {
+    const d = drag.current;
+    if (!d) return;
+    d.el.style.zIndex = "";
+    if (d.image) d.image.style.transform = "";
+    drag.current = null;
+  }
   const last = game.history({ verbose: true }).at(-1);
   const squares = Array.from(
     { length: 64 },
@@ -95,6 +103,7 @@ export function Board({
                 x: e.clientX,
                 y: e.clientY,
                 el: e.currentTarget,
+                image: e.currentTarget.querySelector("img"),
               };
             }}
             onPointerMove={(e) => {
@@ -102,29 +111,20 @@ export function Board({
               if (!d || d.s !== s || piece?.color !== game.turn()) return;
               const x = e.clientX - d.x,
                 y = e.clientY - d.y;
-              const svg = d.el.querySelector("svg");
-              if (svg && Math.hypot(x, y) > 5) {
+              const image = d.image;
+              if (image && Math.hypot(x, y) > 5) {
                 select(s);
                 d.el.style.zIndex = "4";
-                svg.style.transform = "translate(" + x + "px," + y + "px)";
+                image.style.transform = "translate(" + x + "px," + y + "px)";
               }
             }}
             onLostPointerCapture={() => {
-              if (drag.current?.s === s) {
-                drag.current = null;
-              }
+              if (drag.current?.s === s) clearDrag();
             }}
-            onPointerCancel={(e) => {
-              e.currentTarget.style.zIndex = "";
-              e.currentTarget.querySelector("svg")?.removeAttribute("style");
-              drag.current = null;
-            }}
+            onPointerCancel={clearDrag}
             onPointerUp={(e) => {
-              const d = drag.current;
-              if (!d) return;
-              drag.current = null;
-              d.el.style.zIndex = "";
-              d.el.querySelector("svg")?.removeAttribute("style");
+              if (drag.current?.s !== s) return;
+              clearDrag();
               const to = document
                 .elementFromPoint(e.clientX, e.clientY)
                 ?.closest("button")?.dataset.square as Square | undefined;

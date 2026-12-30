@@ -410,6 +410,11 @@ export default function Home() {
                   Stockfish 18 source
                 </a>{" "}
                 · <a href="/engine/Copying.txt">GPLv3</a>
+                <br />
+                <a href="/merida/NOTICE.txt">
+                  Merida by Armando Hernandez Marroquin
+                </a>{" "}
+                · <a href="/merida/COPYING.txt">GPLv2+</a>
               </p>
             </>
           )}

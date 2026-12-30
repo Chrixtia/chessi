@@ -36,6 +36,25 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await expect(page.getByText(/skip|show move|review|solution/i)).toHaveCount(
     0,
   );
+  const pieces = await page
+    .locator(".board img.piece")
+    .evaluateAll(async (images) => {
+      await Promise.all(
+        images.map((img) => (img as HTMLImageElement).decode()),
+      );
+      return Array.from(
+        new Set(images.map((img) => img.getAttribute("src"))),
+      ).sort();
+    });
+  expect(pieces).toEqual(
+    ["b", "w"].flatMap((side) =>
+      [..."BKNPQR"].map((piece) => `/merida/${side}${piece}.svg`),
+    ),
+  );
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/wP.svg",
+  );
   await snap("01-puzzles");
   await snap("02-board", ".board");
   await snap("03-journey", "aside");
@@ -52,6 +71,10 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await snap("06-solved");
   await button("Next puzzle").click();
   await expect(page.getByText("Black to move")).toBeVisible();
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/bP.svg",
+  );
   await snap("07-black");
   await page.reload();
   await expect(page.getByText("Black to move")).toBeVisible();
@@ -217,6 +240,11 @@ test("underpromotion selector and queen promotion", async ({ page }) => {
   await start();
   await square("d7").click();
   await square("d8").click();
+  await expect(page.locator(".promotion img")).toHaveCount(4);
+  await expect(button("Promote to queen").locator("img")).toHaveAttribute(
+    "src",
+    "/merida/wQ.svg",
+  );
   await snap("23-promotion");
   await button("Promote to queen").click();
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black queen");

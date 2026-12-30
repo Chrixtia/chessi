@@ -108,10 +108,11 @@ h2 {
 }
 .piece {
   width: 100%;
+  height: auto;
   filter: drop-shadow(0 2px 0 #0002);
   pointer-events: none;
 }
-.square:not(:disabled):has(svg) {
+.square:not(:disabled):has(.piece) {
   cursor: grab;
 }
 .square small {
@@ -610,7 +611,8 @@ aside {
   border-radius: 50%;
   background: #40444d;
 }
-.turnDisc svg {
+.turnDisc svg,
+.turnDisc .piece {
   width: 88%;
 }
 .turnDisc.miss {
