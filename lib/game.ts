@@ -24,7 +24,13 @@ const base = {
   penalty: 0,
 };
 export type Profile = typeof base & {
-  attempt?: { id: string; elapsed: number; since?: number; mistakes: number };
+  attempt?: {
+    id: string;
+    elapsed: number;
+    since?: number;
+    mistakes: number;
+    hints?: number;
+  };
   owned?: string[];
   pawn?: string;
   engineChecks?: number;
@@ -41,6 +47,9 @@ export function match(player: Profile) {
       .slice(player.history.length - (player.history.length % puzzles.length))
       .map((r) => r.id),
   );
+  // A pass on the last puzzle of a cycle must also advance.
+  if (!seen.size && player.history.at(-1)?.outcome === "skipped")
+    seen.add(player.history.at(-1)!.id);
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
@@ -80,6 +89,7 @@ export function clock(
       elapsed: elapsedMs(s, now),
       since: running ? now : undefined,
       mistakes: s.attempt?.mistakes ?? 0,
+      hints: s.attempt?.hints ?? 0,
     },
   };
 }
@@ -90,9 +100,9 @@ export function assist(
   credit = 0,
   hint = false,
 ): Profile {
-  if (hint && s.assisted) return s;
   const expected = expectedScore(s.rating, p.rating);
-  const loss = Math.max(1, Math.round(32 * (expected - credit)));
+  const loss =
+    hint && s.assisted ? 0 : Math.max(1, Math.round(32 * (expected - credit)));
   const attempt = s.attempt ?? { id: p.id, elapsed: 0, mistakes: 0 };
   return {
     ...s,
@@ -100,12 +110,15 @@ export function assist(
     assisted: true,
     penalty: s.penalty - loss,
     streak: 0,
-    attempt: { ...attempt, mistakes: attempt.mistakes + Number(!hint) },
+    attempt: {
+      ...attempt,
+      mistakes: attempt.mistakes + Number(!hint),
+      hints: (attempt.hints ?? 0) + Number(hint),
+    },
   };
 }
 export function finish(s: Profile, p: Puzzle): Profile {
   const clean = !s.assisted;
-  const streak = clean ? s.streak + 1 : 0;
   const seconds = Math.ceil((s.attempt?.elapsed ?? 0) / 1000);
   const par = 15 * (p.moves.length / 2);
   const speed = Math.max(0.6, Math.sqrt(par / Math.max(par, seconds)));
@@ -113,29 +126,59 @@ export function finish(s: Profile, p: Puzzle): Profile {
   const gain = clean ? Math.max(1, Math.round(32 * (1 - expected) * speed)) : 0;
   // Difficulty in 5% bands keeps rewards stable for near-equal pairings.
   const factor = (Math.round((1.5 - expected) * 20) / 20) * speed;
-  const points = Math.round(
-    (clean ? 100 + Math.min(streak - 1, 10) * 5 : 25) * factor,
-  );
+  const points = Math.round((clean ? 20 + Math.min(s.streak, 10) : 5) * factor);
   const xp = Math.round((clean ? 25 : 10) * factor);
+  return recordResult(s, p, {
+    outcome: clean ? "clean" : "assisted",
+    points,
+    xp,
+    gain,
+  });
+}
+
+export function canPass(s: Profile, p: Puzzle) {
+  return s.attempt?.id === p.id && (s.attempt.hints ?? 0) >= 2;
+}
+
+export function passPuzzle(s: Profile, p: Puzzle, now: number): Profile {
+  if (!canPass(s, p)) return s;
+  return recordResult(clock(s, p, false, now), p, {
+    outcome: "skipped",
+    points: 0,
+    xp: 0,
+    gain: 0,
+  });
+}
+
+function recordResult(
+  s: Profile,
+  p: Puzzle,
+  {
+    outcome,
+    points,
+    xp,
+    gain,
+  }: Pick<Result, "outcome" | "points" | "xp"> & { gain: number },
+): Profile {
+  const { attempt, evaluation, ...player } = s;
   const result: Result = {
     id: p.id,
-    seconds,
+    seconds: Math.ceil((attempt?.elapsed ?? 0) / 1000),
     puzzleRating: p.rating,
-    mistakes: s.attempt?.mistakes ?? 0,
-    ...(s.evaluation ? { evaluation: s.evaluation } : {}),
-    outcome: clean ? "clean" : "assisted",
+    mistakes: attempt?.mistakes ?? 0,
+    ...(evaluation ? { evaluation } : {}),
+    outcome,
     points,
     xp,
     delta: gain + s.penalty,
   };
-  const { attempt, evaluation, ...player } = s;
   return {
     ...player,
     rating: s.rating + gain,
     points: s.points + points,
     xp: s.xp + xp,
-    solved: s.solved + 1,
-    streak,
+    solved: s.solved + Number(outcome !== "skipped"),
+    streak: outcome === "clean" ? s.streak + 1 : 0,
     assisted: false,
     penalty: 0,
     history: [...s.history, result],

@@ -110,7 +110,7 @@ export function Stats({ s }: { s: Profile }) {
         .map((r, i) => (
           <details key={i}>
             <summary>
-              #{r.id} · {r.outcome}{" "}
+              #{r.id} · {r.outcome === "skipped" ? "passed" : r.outcome}{" "}
               <b>
                 {r.delta > 0 ? "+" : ""}
                 {r.delta} Elo

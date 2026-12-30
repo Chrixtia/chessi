@@ -6,6 +6,7 @@ import {
   Settings,
   ArrowRightLeft,
   Lightbulb,
+  SkipForward,
   Map as MapIcon,
   Play,
   Cpu,
@@ -30,6 +31,8 @@ import {
   match,
   position,
   finish,
+  canPass,
+  passPuzzle,
   assist,
   clock,
   elapsedMs,
@@ -185,7 +188,7 @@ export default function Home() {
   const location = progress(profile.xp);
   const gain = won ? (result?.xp ?? 0) : 0;
   const unlocked = location.world !== progress(profile.xp - gain).world;
-  function next() {
+  function next(player: Profile) {
     if (innerWidth <= 800)
       window.scrollTo({
         top: 0,
@@ -193,7 +196,7 @@ export default function Home() {
           ? "instant"
           : "smooth",
       });
-    setPuzzle(match(profile));
+    setPuzzle(match(player));
     setIndex(0);
     setPhase(won ? "deal" : "setup");
     setHint("");
@@ -258,6 +261,13 @@ export default function Home() {
       setPhase("play");
     }
     if (finishing) transition(() => setPhase("won"));
+  }
+  function pass() {
+    if (phase !== "play" && phase !== "mistake") return;
+    const updated = passPuzzle(profile, p, Date.now());
+    if (updated === profile) return;
+    setProfile(updated);
+    next(updated);
   }
   function giveHint() {
     if (phase !== "play") return;
@@ -345,7 +355,9 @@ export default function Home() {
               ? subtitle
               : worlds[location.world][0] + " · Stage " + (location.stage + 1)
           }
-          next={() => transition(won ? next : () => setPhase("start"))}
+          next={() =>
+            transition(won ? () => next(profile) : () => setPhase("start"))
+          }
           stats={() => show("Stats")}
         />
       ) : (
@@ -453,7 +465,11 @@ export default function Home() {
             </section>
             <div className="controls">
               {start ? (
-                <button className="primary" disabled={!ready} onClick={next}>
+                <button
+                  className="primary"
+                  disabled={!ready}
+                  onClick={() => next(profile)}
+                >
                   <Play fill="currentColor" /> Start
                 </button>
               ) : missed ? (
@@ -476,6 +492,16 @@ export default function Home() {
                 >
                   <Lightbulb />
                   Hint
+                </button>
+              )}
+              {!start && canPass(profile, p) && (
+                <button
+                  className="tool pass"
+                  onClick={pass}
+                  disabled={busy}
+                  title="Move to another puzzle without points or XP"
+                >
+                  <SkipForward /> Pass
                 </button>
               )}
               {start ? (
@@ -565,7 +591,8 @@ export default function Home() {
               </label>
               <p className="muted">
                 Progress and purchases save on this device. Each mistake costs
-                Elo immediately. Hints end a clean attempt. Solve within 15
+                Elo immediately. After two hints, Pass moves to the next puzzle
+                without points, XP or an extra Elo penalty. Solve within 15
                 seconds per move for full rewards. Take longer and you still
                 earn points and XP. Spend points in the Shop to customize your
                 board and map pawn.

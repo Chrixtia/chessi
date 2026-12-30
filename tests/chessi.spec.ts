@@ -94,7 +94,7 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await snap("04-continuation");
   await expect(square("f7")).toBeEnabled();
   await square("f7").dragTo(square("d7"));
-  await expect(page.getByText("+15 Elo · +100 points · +25 XP")).toBeVisible();
+  await expect(page.getByText("+15 Elo · +20 points · +25 XP")).toBeVisible();
   await expect(button("Stage 2 current")).toBeVisible();
   if (capture) {
     await page.clock.runFor(830);
@@ -221,7 +221,7 @@ test("a miss gives local feedback, forces a retry and never reveals the destinat
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
+  await expect(page.getByText("-17 Elo · +5 points · +10 XP")).toBeVisible();
   await page.waitForTimeout(1300);
   await expect(button("Stage 1 current")).toBeVisible();
   await expect(page.locator(".mapXP")).toContainText("10 / 25 XP");
@@ -540,7 +540,7 @@ test("closing during engine analysis preserves the first miss", async ({
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
+  await expect(page.getByText("-17 Elo · +5 points · +10 XP")).toBeVisible();
 });
 
 test("engine fallback lets the player retry", async ({ page }) => {
@@ -668,7 +668,7 @@ test("a longer solve awards less Elo, points and XP on the same puzzle", async (
     new Date(await page.evaluate(() => Date.now() + 120000)),
   );
   await solve();
-  await expect(page.getByText("+9 Elo · +60 points · +15 XP")).toBeVisible();
+  await expect(page.getByText("+9 Elo · +12 points · +15 XP")).toBeVisible();
 });
 
 test("the next world's flag travels to its first stage and the crosshair returns", async ({
@@ -700,4 +700,31 @@ test("the next world's flag travels to its first stage and the crosshair returns
   await expect(page.getByRole("status")).toHaveText("25 XP to unlock");
   await button("Find my pawn").click();
   await expect(page.getByRole("status")).toHaveText("Stage 20 of 20");
+});
+
+test("Pass appears after two hints and advances without a second penalty or a reward", async ({
+  page,
+}) => {
+  const { start, button, square } = ui(page);
+  await start();
+  const pass = button("Pass");
+  await expect(pass).toHaveCount(0);
+  await button("Hint").click();
+  await expect(pass).toHaveCount(0);
+  await button("Hint").click();
+  await expect(pass).toBeEnabled();
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("983");
+  await square("f3").click();
+  await expect(page.locator(".selected")).toHaveCount(1);
+  await pass.click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(pass).toHaveCount(0);
+  await expect(page.locator(".training")).not.toContainText("#slBiS");
+  await expect(page.locator(".selected, .hint")).toHaveCount(0);
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("983");
+  await button("Statistics").click();
+  await expect(page.locator("summary")).toContainText("#slBiS · passed");
+  await expect(page.locator(".summary").first()).toContainText("Solved 0");
+  await page.locator("summary").click();
+  await expect(page.locator("details")).toContainText("+0 points · +0 XP");
 });
