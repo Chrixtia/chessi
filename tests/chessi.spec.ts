@@ -806,6 +806,10 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
         "src",
         "/merida/bP.svg",
       );
+      await expect(page.locator(".turnDisc")).toHaveCSS(
+        "background-color",
+        "rgb(182, 186, 196)",
+      );
     }
     await button("Hint").click();
     await expect(page.locator(".training")).toContainText("Failed");

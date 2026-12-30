@@ -296,6 +296,15 @@ export default function Home() {
   // Preview the exact state the button will apply. Only the first hint costs Elo.
   const hinted = phase === "play" ? assist(profile, p, true) : undefined;
   const firstHint = hinted && !practice && !failed;
+  function hintDescription() {
+    if (hint === "move") return "The move is already shown.";
+    if (!hinted) return "Wait for your turn.";
+    if (practice) return "Unrated practice.";
+    if (failed) return "No further rating loss.";
+    return hinted.penalty
+      ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
+      : "Fails the puzzle. Elo stays at the minimum.";
+  }
   function giveHint() {
     if (!hinted) return;
     setProfile(hinted);
@@ -502,6 +511,7 @@ export default function Home() {
               <div className="feedback" ref={panel} aria-live="polite">
                 <span
                   className="turnDisc"
+                  data-black={black && !start}
                   data-miss={missed}
                   data-hint={!!hint}
                   aria-hidden="true"
@@ -563,16 +573,7 @@ export default function Home() {
                     </span>
                   )}
                   <span className="sr-only" id="hint-effect">
-                    {practice
-                      ? "Unrated practice."
-                      : firstHint
-                        ? hinted.penalty
-                          ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
-                          : "Fails the puzzle. Elo stays at the minimum."
-                        : failed
-                          ? "No further rating loss."
-                          : "Wait for your turn."}
-                    {hint === "move" && " The move is already shown."}
+                    {hintDescription()}
                   </span>
                 </button>
               )}

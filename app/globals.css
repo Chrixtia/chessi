@@ -555,6 +555,9 @@ aside .controls .tool {
 .turnDisc .piece {
   width: 88%;
 }
+.turnDisc[data-black="true"] {
+  background: var(--muted);
+}
 .turnDisc[data-miss="true"] {
   background: #623e3f;
   color: #ffa792;
