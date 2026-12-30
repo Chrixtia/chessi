@@ -356,6 +356,8 @@ test("storage failure keeps play available", async ({ page }) => {
   );
   const { start, snap } = ui(page);
   await start();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Storage unavailable" }),
+  ).toBeVisible();
   await snap("28-storage-warning");
 });
