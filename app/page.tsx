@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import {
   Settings,
@@ -37,7 +38,15 @@ import { Chess } from "chess.js";
 const defaults = { sound: true, coords: true, theme: "Forest" };
 type Modal = "" | "Stats" | "Settings";
 type Phase =
-  "start" | "map" | "play" | "reply" | "thinking" | "mistake" | "won";
+  | "start"
+  | "map"
+  | "play"
+  | "reply"
+  | "responding"
+  | "finishing"
+  | "thinking"
+  | "mistake"
+  | "won";
 
 // Never supply the target square or play a move for the solver.
 function clue(game: Chess, move: string) {
@@ -50,6 +59,16 @@ function clue(game: Chess, move: string) {
   return "Look for a quiet move that creates a threat.";
 }
 const key = "chessi.v1";
+function transition(change: () => void) {
+  if (
+    !document.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    change();
+    return;
+  }
+  document.startViewTransition(() => flushSync(change));
+}
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let audio: AudioContext | undefined;
 function tick(win = false) {
@@ -91,7 +110,9 @@ export default function Home() {
   const black = p.fen.split(" ")[1] === "w";
   const won = phase === "won",
     analyzing = phase === "thinking";
-  const busy = phase === "thinking" || phase === "reply";
+  const finishing = phase === "finishing";
+  const replying = phase === "reply" || phase === "responding";
+  const busy = analyzing || replying || finishing;
   const result = profile.history.at(-1);
   const missed = phase === "mistake" || phase === "thinking";
   useEffect(() => {
@@ -185,16 +206,20 @@ export default function Home() {
       if (uci === p.moves[index]) setIndex(index + 1);
       else setWrong(uci);
       setProfile(finish(profile, p));
-      setPhase("won");
-      if (prefs.sound) tick(true);
+      setPhase("finishing");
     } else {
       setPhase("reply");
       setIndex(index + 1);
       await wait(480);
       setIndex(index + 2);
-      setPhase("play");
+      setPhase("responding");
       if (prefs.sound) tick();
     }
+  }
+  function landed() {
+    if (finishing && prefs.sound) tick(true);
+    if (phase === "responding") setPhase("play");
+    if (finishing) transition(() => setPhase("won"));
   }
   function giveHint() {
     if (phase !== "play") return;
@@ -204,36 +229,42 @@ export default function Home() {
   const turn = black ? "Black" : "White";
   const title = start
     ? "Ready to play?"
-    : won
-      ? profile.xp >= lapXP && profile.xp - gain < lapXP
-        ? "Level " + maxLevel + " reached!"
-        : unlocked
-          ? worlds[location.world][0] + " unlocked!"
-          : "Puzzle solved!"
-      : analyzing
-        ? "Checking your move…"
-        : missed
-          ? "Try again"
-          : phase === "reply"
-            ? "Good move!"
-            : turn + " to move";
+    : finishing
+      ? game.isCheckmate()
+        ? "Checkmate!"
+        : "Solved!"
+      : won
+        ? profile.xp >= lapXP && profile.xp - gain < lapXP
+          ? "Level " + maxLevel + " reached!"
+          : unlocked
+            ? worlds[location.world][0] + " unlocked!"
+            : "Puzzle solved!"
+        : analyzing
+          ? "Checking your move…"
+          : missed
+            ? "Try again"
+            : replying
+              ? "Good move!"
+              : turn + " to move";
   const subtitle = start
     ? "Start a puzzle to set up the board."
-    : won && result
-      ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
-      : analyzing
-        ? "Stockfish is analyzing locally."
-        : missed
-          ? feedback
-          : phase === "reply"
-            ? "Watch for the reply."
-            : hint === "piece"
-              ? "Find the move for the highlighted piece."
-              : hint
-                ? clue(game, p.moves[index])
-                : index > 1
-                  ? "Keep going. Find the next move."
-                  : "Find the best move.";
+    : finishing
+      ? "Well played!"
+      : won && result
+        ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
+        : analyzing
+          ? "Stockfish is analyzing locally."
+          : missed
+            ? feedback
+            : replying
+              ? "Watch for the reply."
+              : hint === "piece"
+                ? "Find the move for the highlighted piece."
+                : hint
+                  ? clue(game, p.moves[index])
+                  : index > 1
+                    ? "Keep going. Find the next move."
+                    : "Find the best move.";
   const stepHint = hint === "piece" ? p.moves[index].slice(0, 2) : "";
   return (
     <main className={map ? "mapPage" : "app " + prefs.theme}>
@@ -247,13 +278,15 @@ export default function Home() {
               ? subtitle
               : worlds[location.world][0] + " · Stage " + (location.stage + 1)
           }
-          next={won ? next : () => setPhase("start")}
+          next={() => transition(won ? next : () => setPhase("start"))}
           stats={() => show("Stats")}
         />
       ) : (
         <>
           <Board
-            key={p.id + "-" + index + "-" + wrong}
+            key={p.id}
+            finishing={finishing}
+            landed={landed}
             game={game}
             blank={start}
             flip={!start && black !== invert}
@@ -345,7 +378,7 @@ export default function Home() {
                     className="tool"
                     aria-label="Explore maps"
                     title="Explore maps"
-                    onClick={() => setPhase("map")}
+                    onClick={() => transition(() => setPhase("map"))}
                   >
                     <MapIcon />
                   </button>
@@ -354,6 +387,7 @@ export default function Home() {
                     className="tool"
                     aria-label="Flip board"
                     title="Flip board"
+                    disabled={busy}
                     onClick={() => flip(!invert)}
                   >
                     <ArrowRightLeft className="rotate-90" />

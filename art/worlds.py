@@ -226,7 +226,7 @@ for idx,line in enumerate(biomes,1):
  soil=mix(dark,lo,.36)
  moss=mix(light,hi,.41)
  stone=mix(peaks,'b0af9a',.65)
- sphere()
+ if not os.getenv("ATLAS"):sphere()
  for j in range(10):
   x=-5+j*1.15;h=random.uniform(1.7,3.5)
   p=Vector((x,.1,-5+random.random()))
@@ -236,17 +236,29 @@ for idx,line in enumerate(biomes,1):
   for j in [-2,-1,0,1,2]:
    size=.58-abs(j)*.14
    ball((x+j*.39,y-abs(j)*.065,-2),(.59,size,.4),cloud)
- for side in [-1,1]:
-  # Small silhouettes along the crest, larger staggered clusters down the flanks.
-  for j in range(6):
-   x=side*(1.26+j*.63)+random.uniform(-.19,.19)
-   planted(x,Y+sqrt(R**2-x*x)-random.uniform(.10,.44),random.uniform(.32,.66))
-  for x,y,k in [(3.88,.2,1.19),(3.03,.86,.61),(2.82,-.48,.57),
-                (4.46,-1.34,.95),(3.72,-3.28,1.15),(2.96,-4.8,.74)]:
-   planted(side*(x+random.uniform(-.12,.2)),y+random.uniform(-.36,.29),k*random.uniform(.82,1.19))
-  for _ in range(38):
-   x=side*random.uniform(2.55,5.06);y=random.uniform(-5,1.2)
-   if x*x+(y-Y)**2<R*R-1:scatter(x,y)
+ if os.getenv("ATLAS"):
+  # Top half is sky. Three 1/3-width cells below share a baseline at 84%.
+  # Separate the props from the globe so they can travel around its axis.
+  for i,x in enumerate((-10/3,0,10/3)):
+   base=Vector((x,-3.4,4))
+   if i<2:prop(base,1 if i==0 else .74)
+   for j in range(6):
+    foot=base+Vector((random.uniform(-.68,.68),0,random.uniform(.05,.48)))
+    ball(foot,(.31,.13,.24),random.choice((soil,moss,stone)),2,False)
+    tuft(foot,1.3,up_axis)
+    if j%2:ball(foot+Vector((0,.28,.08)),.085,accent)
+ else:
+  for side in [-1,1]:
+   # Small silhouettes along the crest, larger staggered clusters down the flanks.
+   for j in range(6):
+    x=side*(1.26+j*.63)+random.uniform(-.19,.19)
+    planted(x,Y+sqrt(R**2-x*x)-random.uniform(.10,.44),random.uniform(.32,.66))
+   for x,y,k in [(3.88,.2,1.19),(3.03,.86,.61),(2.82,-.48,.57),
+                 (4.46,-1.34,.95),(3.72,-3.28,1.15),(2.96,-4.8,.74)]:
+    planted(side*(x+random.uniform(-.12,.2)),y+random.uniform(-.36,.29),k*random.uniform(.82,1.19))
+   for _ in range(38):
+    x=side*random.uniform(2.55,5.06);y=random.uniform(-5,1.2)
+    if x*x+(y-Y)**2<R*R-1:scatter(x,y)
  scene.render.filepath=os.path.abspath('art/world-%02d.png'%idx)
  if idx==1 and os.getenv('SAVE'):b.ops.wm.save_as_mainfile(filepath=os.path.abspath('art/ladder.blend'))
  b.ops.render.render(write_still=True)

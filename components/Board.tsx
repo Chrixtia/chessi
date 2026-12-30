@@ -1,10 +1,12 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import { Chess, type Square } from "chess.js";
 import { Dialog } from "./Dialog";
 import { ArrowDown, Crown } from "lucide-react";
 import Piece from "./Piece";
 type Props = {
   game: Chess;
+  finishing: boolean;
+  landed: () => void;
   blank: boolean;
   flip: boolean;
   disabled: boolean;
@@ -23,6 +25,8 @@ const names = {
 };
 export function Board({
   game,
+  finishing,
+  landed,
   blank,
   flip,
   disabled,
@@ -47,7 +51,107 @@ export function Board({
     if (d.image) d.image.style.transform = "";
     drag.current = null;
   }
-  const last = blank ? undefined : game.history({ verbose: true }).at(-1);
+  const history = blank ? [] : game.history({ verbose: true });
+  const last = history.at(-1);
+  const board = useRef<HTMLDivElement>(null);
+  const previous = useRef(history);
+  const drop = useRef<{ x: number; y: number } | null>(null);
+
+  // A position change is one move, or its inverse when retrying a miss.
+  // Animating the destination image keeps the accessible board up to date.
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = history;
+    const undo = before.length > history.length;
+    const move = undo ? before.at(-1) : last;
+    if (!move || !before.length) return;
+    const root = board.current!;
+    const dropped = drop.current;
+    drop.current = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      queueMicrotask(landed);
+      return;
+    }
+    const animations: Animation[] = [];
+    function slide(from: string, to: string, dragOffset = { x: 0, y: 0 }) {
+      if (undo) [from, to] = [to, from];
+      const start = root
+        .querySelector<HTMLElement>(`[data-square="${from}"]`)!
+        .getBoundingClientRect();
+      const end = root.querySelector<HTMLElement>(`[data-square="${to}"]`)!;
+      const rect = end.getBoundingClientRect();
+      const x = start.x - rect.x + dragOffset.x;
+      const y = start.y - rect.y + dragOffset.y;
+      animations.push(end.animate({ zIndex: ["4", "4"] }, 260));
+      animations.push(
+        end
+          .querySelector("img")!
+          .animate(
+            [
+              { transform: `translate(${x}px, ${y}px) scale(1.06)` },
+              { transform: "scale(.93)", offset: 0.82 },
+              { transform: "none" },
+            ],
+            { duration: 260, easing: "cubic-bezier(.22,.65,.34,1)" },
+          ),
+      );
+    }
+    slide(move.from, move.to, dropped ?? undefined);
+    if (move.isKingsideCastle() || move.isQueensideCastle()) {
+      const rank = move.from[1];
+      slide(
+        (move.isKingsideCastle() ? "h" : "a") + rank,
+        (move.isKingsideCastle() ? "f" : "d") + rank,
+      );
+    }
+    if (finishing) {
+      const mate = game.isCheckmate();
+      const target = mate
+        ? game.findPiece({ type: "k", color: game.turn() })[0]
+        : move.to;
+      const square = root.querySelector<HTMLElement>(
+        `[data-square="${target}"]`,
+      )!;
+      const duration = mate ? 880 : 440;
+      animations.push(
+        square.animate(
+          [
+            { boxShadow: "inset 0 0 0 transparent" },
+            {
+              boxShadow: `inset 0 0 3cqw ${mate ? "#e04428" : "#ffac24"}`,
+              offset: 0.45,
+            },
+            { boxShadow: "inset 0 0 1.6cqw #ffac24" },
+          ],
+          { delay: 260, duration, fill: "forwards" },
+        ),
+      );
+      if (mate)
+        animations.push(
+          square
+            .querySelector("img")!
+            .animate(
+              [
+                { transform: "none" },
+                { transform: "rotate(-12deg)", offset: 0.17 },
+                { transform: "translateY(12%) rotate(94deg)", offset: 0.54 },
+                { transform: "translateY(7%) rotate(82deg)", offset: 0.65 },
+                { transform: "translateY(10%) rotate(90deg)", offset: 0.78 },
+                { transform: "translateY(10%) rotate(90deg)" },
+              ],
+              { delay: 260, duration, fill: "forwards", easing: "ease-in-out" },
+            ),
+        );
+    }
+    let active = true;
+    Promise.allSettled(animations.map((a) => a.finished)).then(() => {
+      if (active) landed();
+    });
+    return () => {
+      active = false;
+      animations.forEach((a) => a.cancel());
+    };
+  }, [game, blank]);
   const squares = Array.from(
     { length: 64 },
     (_, i) => ("abcdefgh"[i % 8] + (8 - Math.floor(i / 8))) as Square,
@@ -70,7 +174,7 @@ export function Board({
       );
   }
   return (
-    <div className="board" aria-label="Chessboard">
+    <div ref={board} className="board" aria-label="Chessboard">
       {squares.map((s, i) => {
         const piece = blank ? undefined : game.get(s);
         const marked = last?.from === s || last?.to === s;
@@ -128,6 +232,7 @@ export function Board({
             onPointerCancel={clearDrag}
             onPointerUp={(e) => {
               if (drag.current?.s !== s) return;
+              const { x, y } = drag.current;
               clearDrag();
               const to = document
                 .elementFromPoint(e.clientX, e.clientY)
@@ -141,7 +246,10 @@ export function Board({
                 if (m) {
                   select(undefined);
                   if (m.promotion) promote(s + to);
-                  else play(s + to);
+                  else {
+                    drop.current = { x: e.clientX - x, y: e.clientY - y };
+                    play(s + to);
+                  }
                 }
               }
             }}

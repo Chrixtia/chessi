@@ -27,6 +27,7 @@ function ui(page: Page) {
     await square("f3").click();
     await square("f7").click();
     await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
+    await expect(square("f7")).toBeEnabled();
     await square("f7").dragTo(square("d7"));
     await expect(button("Next puzzle")).toBeEnabled();
     await page.waitForTimeout(1250);
@@ -85,6 +86,7 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   }
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await snap("04-continuation");
+  await expect(square("f7")).toBeEnabled();
   await square("f7").dragTo(square("d7"));
   await expect(page.getByText("+15 Elo · +100 points · +25 XP")).toBeVisible();
   await expect(button("Stage 2 current")).toBeVisible();
@@ -116,6 +118,69 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await expect(page.locator("dialog")).not.toContainText(/Qxf7|solution|Qxd7/i);
   await snap("08-statistics");
 });
+test("the queen slides, the king replies and falls before the journey opens", async ({
+  page,
+}) => {
+  const { start, square, button } = ui(page);
+  await start();
+  // Observe rendered frames, including the king's sideways resting pose.
+  const frames = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const seen = new Set<string>();
+        function sample() {
+          for (const id of ["f7", "d8", "d7"]) {
+            const image = document.querySelector(`[data-square="${id}"] img`);
+            if (!image) continue;
+            const matrix = new DOMMatrix(getComputedStyle(image).transform);
+            if (
+              Math.abs(matrix.e) + Math.abs(matrix.f) > 1 &&
+              Math.abs(matrix.b) < 0.01
+            )
+              seen.add(id);
+            if (id === "d8" && Math.abs(matrix.a) < 0.01 && matrix.b > 0.99)
+              seen.add("down");
+          }
+          if (document.querySelector(".journey")) resolve([...seen]);
+          else requestAnimationFrame(sample);
+        }
+        sample();
+      }),
+  );
+  for (const id of ["f3", "f7", "f7", "d7"]) await square(id).click();
+  await expect(button("Next puzzle")).toBeVisible();
+  expect(await frames).toEqual(["f7", "d8", "d7", "down"]);
+});
+
+test("a winning capture without mate leaves the king standing", async ({
+  page,
+}) => {
+  const s = {
+    ...initial,
+    rating: 953,
+    history: [
+      {
+        id: "slBiS",
+        outcome: "clean" as const,
+        points: 100,
+        xp: 25,
+        delta: 15,
+      },
+    ],
+  };
+  expect(match(s).id).toBe("g2uTF");
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    s,
+  );
+  const { start, square, button } = ui(page);
+  await start();
+  for (const id of ["d3", "h7", "d2", "d4"]) await square(id).click();
+  await expect(page.getByText("Solved!", { exact: true })).toBeVisible();
+  await expect(square("h7").locator("img")).toHaveCSS("transform", "none");
+  await expect(button("Next puzzle")).toBeVisible();
+});
+
 test("a miss gives local feedback, forces a retry and never reveals the destination", async ({
   page,
 }) => {
@@ -212,7 +277,20 @@ test("every biome has its own image and the selector wraps", async ({
   const { button, snap } = ui(page);
   await page.goto("/");
   await button("Explore maps").click();
-  await button("Stage 3 locked").click();
+  const stage = button("Stage 3 locked");
+  // During the transition the root snapshot covers the map. Retrying a
+  // click can scroll the globe far enough to move this stage out of view.
+  await expect
+    .poll(() =>
+      stage.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      }),
+    )
+    .toBe(true);
+  await stage.click();
   await expect(page.getByRole("status")).toContainText("50 XP");
   await snap("17-locked");
   await expect(
@@ -248,13 +326,19 @@ test("every biome has its own image and the selector wraps", async ({
     });
     await client.detach();
   }
-  await scroll(Math.round(height * 0.6), 280);
-  await expect.poll(scrollTop).toBeGreaterThan(200);
+  const terrain = page.locator(".landscape canvas");
+  const pixels = () =>
+    terrain.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const beforeRoll = await pixels();
+  const initialTop = await scrollTop();
+  await scroll(Math.round(height * 0.36), -280);
+  await expect.poll(scrollTop).toBeLessThan(initialTop - 200);
   await expect(page.getByRole("status")).toHaveText(/Stage [3-9] of 20/);
+  expect((await pixels()) !== beforeRoll).toBe(true);
   await snap("18-scrolled");
   const before = await scrollTop();
-  await scroll(height - 155, -110);
-  await expect.poll(scrollTop).toBeLessThan(before - 50);
+  await scroll(height - 155, 110);
+  await expect.poll(scrollTop).toBeGreaterThan(before + 50);
   await button("Find my pawn").click();
   await expect(page.getByRole("status")).toContainText("Stage 1 of");
   await expect(page.locator("dialog")).toHaveCount(0);
@@ -262,13 +346,12 @@ test("every biome has its own image and the selector wraps", async ({
   for (const [i, [title]] of worlds.entries()) {
     const image = "world-" + String(i + 1).padStart(2, "0");
     await expect(page.locator(".worldTitle")).toContainText(title);
-    await page.locator(".landscape").evaluate(async (el, file) => {
-      const url = getComputedStyle(el).backgroundImage.split('"')[1];
-      if (!url.includes(file)) throw new Error("Missing terrain " + file);
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-    }, image);
+    await page
+      .locator(".landscape img")
+      .evaluate(async (img: HTMLImageElement, file) => {
+        if (!img.src.includes(file)) throw new Error("Missing terrain " + file);
+        await img.decode();
+      }, image);
     await snap(
       "map-" +
         String(i + 1).padStart(2, "0") +
