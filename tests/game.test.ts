@@ -38,7 +38,14 @@ test("engine partial credit, retry protection, and hints", () => {
   assert.equal(loadProfile("{").rating, 1000);
 });
 
-import { progress } from "../lib/trail";
+import {
+  progress,
+  levelProgress,
+  lapXP,
+  xpAt,
+  worlds,
+  squareCost,
+} from "../lib/trail";
 test("XP carries across assisted hops, maps, and laps", () => {
   assert.equal(progress(20).stage, 0);
   assert.deepEqual(progress(30), {
@@ -56,11 +63,33 @@ test("XP carries across assisted hops, maps, and laps", () => {
     remainder: 5,
     lap: 0,
   });
-  assert.deepEqual(progress(7500), {
+  assert.deepEqual(progress(18000), {
     step: 300,
     world: 0,
     stage: 0,
     remainder: 0,
     lap: 1,
   });
+});
+
+test("level costs grow across worlds and cap after the first lap", () => {
+  assert.equal(lapXP, 18000);
+  assert.equal(xpAt(2), 1100);
+  for (const world of worlds.keys()) {
+    for (let stage = 0; stage < 20; stage++) {
+      const at = xpAt(world, stage);
+      const step = 20 * world + stage;
+      assert.equal(progress(at).step, step);
+      if (at) assert.equal(progress(at - 1).step, step - 1);
+      assert.equal(levelProgress(at).level, 1 + Math.floor(step / 4));
+      assert.equal(levelProgress(at).required, 4 * squareCost(world));
+    }
+  }
+  assert.deepEqual(levelProgress(17999), {
+    level: 75,
+    earned: 379,
+    required: 380,
+  });
+  assert.equal(levelProgress(18000).level, 76);
+  assert.equal(levelProgress(36001).level, 76);
 });

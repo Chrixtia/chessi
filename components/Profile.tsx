@@ -7,6 +7,7 @@ import {
   History,
   Cpu,
 } from "lucide-react";
+import { levelProgress, maxLevel } from "../lib/trail";
 import { Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
   return (
@@ -36,16 +37,18 @@ export function Scores({ s }: { s: Profile }) {
   );
 }
 export function Level({ s }: { s: Profile }) {
+  const { level, earned, required } = levelProgress(s.xp);
   return (
     <div className="level">
       <div className="flex items-center justify-between mb-2">
-        <b>Level {1 + Math.floor(s.xp / 100)}</b>
+        <b>Level {level}</b>
         <span className="flex items-center gap-1">
-          <Zap size={16} fill="currentColor" /> {s.xp % 100} / 100 XP
+          <Zap size={16} fill="currentColor" />{" "}
+          {level === maxLevel ? "Max level" : earned + " / " + required + " XP"}
         </span>
       </div>
       <div className="track">
-        <div style={{ width: (s.xp % 100) + "%" }} />
+        <div style={{ width: (earned / required) * 100 + "%" }} />
       </div>
     </div>
   );

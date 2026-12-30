@@ -20,8 +20,8 @@ import {
 import { Board } from "../components/Board";
 import Piece from "../components/Piece";
 import { Journey } from "../components/Journey";
-import { progress, worlds } from "../lib/trail";
-import { Stats } from "../components/Profile";
+import { lapXP, maxLevel, progress, worlds } from "../lib/trail";
+import { Stats, Level } from "../components/Profile";
 import { Dialog } from "../components/Dialog";
 import {
   initial,
@@ -205,9 +205,11 @@ export default function Home() {
   const title = start
     ? "Ready to play?"
     : won
-      ? unlocked
-        ? worlds[location.world][0] + " unlocked!"
-        : "Puzzle solved!"
+      ? profile.xp >= lapXP && profile.xp - gain < lapXP
+        ? "Level " + maxLevel + " reached!"
+        : unlocked
+          ? worlds[location.world][0] + " unlocked!"
+          : "Puzzle solved!"
       : analyzing
         ? "Checking your move…"
         : missed
@@ -292,6 +294,7 @@ export default function Home() {
               </span>
               <ChevronRight size={19} />
             </button>
+            <Level s={profile} />
             <section className="console">
               <div className="feedback" ref={panel} aria-live="polite">
                 <span className={"turnDisc " + (missed ? "miss" : "")}>
@@ -334,11 +337,7 @@ export default function Home() {
                     onClick={giveHint}
                   >
                     <Lightbulb />
-                    {hint === "piece"
-                      ? "Hint shown"
-                      : hint
-                        ? "Piece hint"
-                        : "Hint"}
+                    Hint
                   </button>
                 )}
                 {start ? (
@@ -436,8 +435,9 @@ export default function Home() {
               <p className="muted">
                 Progress saves on this device. Using a hint ends your streak and
                 reduces your Elo. Assisted solves still earn 25 points and 10
-                XP. A clean solve earns 25 XP. Every 25 XP moves your pawn one
-                square.
+                XP. A clean solve earns 25 XP. Squares cost 25 XP in Pinecrest
+                and 5 XP more in each new world. Every four squares earn a
+                level, up to level 76.
               </p>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">

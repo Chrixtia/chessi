@@ -344,7 +344,7 @@ aside {
   flex-direction: column;
   isolation: isolate;
   overflow: hidden;
-  height: auto;
+  height: var(--size);
   background: var(--surface);
   border-radius: 20px;
   box-shadow:
@@ -475,6 +475,56 @@ dialog .tool svg {
 .close {
   background: transparent;
 }
+
+@media (min-width: 801px) and (min-height: 576px) {
+  aside > .level {
+    padding: 6cqw 6cqw 0;
+  }
+  aside > .level b {
+    font-size: 4.3cqw;
+  }
+  aside > .level span {
+    font-size: 3.8cqw;
+  }
+  .console {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .feedback {
+    flex: 1;
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    gap: 4cqw;
+  }
+  .turnDisc {
+    width: 26cqw;
+    height: 26cqw;
+    box-shadow:
+      0 6px #171b2255,
+      inset 0 1px #fff2;
+  }
+  .turnDisc svg {
+    width: 52%;
+    height: auto;
+  }
+  .turnDisc .piece {
+    width: 75%;
+  }
+  .feedback h2 {
+    font-size: 7.4cqw;
+  }
+  .feedback p {
+    max-width: 34ch;
+    margin: 2cqw auto 0;
+    font-size: clamp(14px, 4.25cqw, 20px);
+  }
+  .controls {
+    flex-shrink: 0;
+  }
+}
 @media (min-width: 801px) and (max-width: 1050px) {
   .app {
     --size: min(58vw, 92svh);
@@ -483,16 +533,20 @@ dialog .tool svg {
 }
 @media (max-width: 800px), (max-height: 575px) {
   body {
-    display: block;
-    padding: max(9px, env(safe-area-inset-top)) 10px
-      max(12px, env(safe-area-inset-bottom));
+    --gutter: clamp(12px, 4vw, 20px);
+    padding: max(var(--gutter), env(safe-area-inset-top))
+      max(var(--gutter), env(safe-area-inset-right))
+      max(calc(var(--gutter) + 6px), env(safe-area-inset-bottom))
+      max(var(--gutter), env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
   }
   .app {
-    width: min(100%, 520px);
+    width: min(100%, 520px, calc(55svh - 36px));
     margin: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: calc(var(--gutter) + 4px);
   }
   aside {
     height: auto;
@@ -500,6 +554,41 @@ dialog .tool svg {
     border-radius: 15px;
     display: grid;
     grid-template-columns: 1fr;
+  }
+  aside > .level {
+    display: none;
+  }
+  .inner {
+    padding: clamp(16px, 5vw, 24px);
+  }
+  dialog {
+    width: min(480px, calc(100vw - 2 * var(--gutter)));
+  }
+  .scores > div {
+    gap: 4px;
+  }
+  .scores svg {
+    width: 20px;
+  }
+  .scores b {
+    font-size: 18px;
+  }
+  .scores small {
+    font-size: 11px;
+  }
+  .inner > h2 {
+    font-size: 21px;
+    padding-right: 30px;
+  }
+  .close {
+    right: 10px;
+    top: 10px;
+  }
+  .app .training {
+    padding-inline: 5cqw;
+  }
+  .app .tool {
+    min-width: 44px;
   }
   .scoreButton {
     grid-row: 2;
@@ -511,14 +600,14 @@ dialog .tool svg {
   }
   .console {
     grid-row: 3;
-    padding: 4.2cqw 5cqw 5cqw;
+    padding: 4.5cqw 5cqw 6cqw;
   }
   .controls {
     margin-top: 3.5cqw;
   }
   .primary,
   .tool {
-    height: 11cqw;
+    height: max(44px, 11cqw);
   }
   .feedback h2 {
     font-size: 5.5cqw;
@@ -541,14 +630,16 @@ dialog .tool svg {
   .app {
     display: grid;
     width: fit-content;
-    grid-template-columns: min(90svh, 52vw) min(39vw, 390px);
+    --size: min(calc(100svh - 52px), 46vw);
+    grid-template-columns: var(--size) min(40vw, 390px);
   }
   aside {
-    max-height: 92svh;
+    height: var(--size);
     overflow-y: auto;
-    display: block;
+    display: flex;
   }
   .console {
+    margin-block: auto;
     position: sticky;
     bottom: 0;
     background: var(--surface);
@@ -643,7 +734,7 @@ dialog .tool svg {
 @media (max-width: 800px) {
   .identity {
     grid-row: 1;
-    padding-block: 3cqw;
+    padding: 3.5cqw 5cqw;
   }
   .training {
     grid-row: 4;
@@ -920,7 +1011,11 @@ dialog .tool svg {
     top: calc(59% - min(52dvh, 99vw));
   }
   .mapTools {
-    right: 8px;
+    right: var(--gutter, 12px);
+  }
+  .mapTop,
+  .mapCard {
+    width: min(430px, calc(100vw - 2 * var(--gutter, 16px)));
   }
   .mapCard {
     padding: 14px 16px 18px;
@@ -933,7 +1028,7 @@ dialog .tool svg {
 @media (max-height: 720px) {
   .mapCard {
     padding: 9px 12px 13px;
-    bottom: 9px;
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
   .mapCard p,
   .mapCard .controls {
@@ -947,7 +1042,7 @@ dialog .tool svg {
     padding: 3px;
   }
   .mapTop {
-    top: 6px;
+    top: max(12px, env(safe-area-inset-top));
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
@@ -1055,4 +1150,20 @@ dialog .tool svg {
   box-shadow:
     0 4px #895823,
     0 0 24px #fff58c;
+}
+
+@media (max-width: 800px) and (max-height: 720px) and (orientation: portrait) {
+  .app {
+    gap: 16px;
+  }
+  .app .identity,
+  .app .training {
+    padding-block: 2cqw;
+  }
+  .app .console {
+    padding-block: 3cqw 4cqw;
+  }
+  .app .scoreButton {
+    padding-block: 2.5cqw;
+  }
 }

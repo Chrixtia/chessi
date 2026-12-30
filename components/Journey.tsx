@@ -15,7 +15,14 @@ import {
   Gem,
 } from "lucide-react";
 import { gsap } from "gsap";
-import { progress, stages, tileXP, worlds } from "../lib/trail";
+import {
+  progress,
+  stages,
+  squareCost,
+  xpAt,
+  lapXP,
+  worlds,
+} from "../lib/trail";
 
 const stride = 110;
 const tile = (step: number, camera: number) => {
@@ -46,6 +53,8 @@ export function Journey({
 }) {
   const active = progress(xp);
   const previous = progress(xp - gain);
+  const tileXP = squareCost(active.world);
+  const localXP = xp % lapXP;
   const current = active.world * stages + active.stage;
   const hopping = previous.step !== active.step;
   const viewport = useRef<HTMLDivElement>(null);
@@ -238,16 +247,14 @@ export function Journey({
             (selected + 1) +
             " · " +
             (offset + selected > current
-              ? (offset + selected - current) * tileXP -
-                active.remainder +
-                " XP to unlock"
+              ? xpAt(world, selected) - localXP + " XP to unlock"
               : offset + selected === current
                 ? "Current"
                 : "Complete")
           ) : world > active.world ? (
             <>
               <LockKeyhole size={15} />
-              {(offset - current) * tileXP - active.remainder} XP to unlock
+              {xpAt(world) - localXP} XP to unlock
             </>
           ) : world < active.world ? (
             "Map complete"
@@ -291,7 +298,10 @@ export function Journey({
               }}
             />
           </div>
-          {jump < 1 ? "Hop ready" : tileXP - active.remainder + " XP to hop"}
+          <span>
+            {jump < 1 ? squareCost(previous.world) : active.remainder} /{" "}
+            {jump < 1 ? squareCost(previous.world) : tileXP} XP
+          </span>
         </div>
         <div className="controls">
           <button className="primary" onClick={next}>

@@ -139,7 +139,8 @@ test("a miss gives local feedback, forces a retry and never reveals the destinat
   await button("Hint").click();
   await expect(page.locator(".hint")).toHaveCount(0);
   await snap("10-idea");
-  await button("Piece hint").click();
+  await button("Hint").click();
+  await expect(button("Hint")).toBeDisabled();
   await expect(square("f3")).toHaveClass(/hint/);
   await expect(page.locator(".hint")).toHaveCount(1);
   await expect(page.locator(".feedback")).not.toContainText(/f7|d7/i);
@@ -152,7 +153,8 @@ test("a miss gives local feedback, forces a retry and never reveals the destinat
   await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
   await page.waitForTimeout(1300);
   await expect(button("Stage 1 current")).toBeVisible();
-  await expect(page.getByText("15 XP to hop", { exact: false })).toBeVisible();
+  await expect(page.locator(".mapXP")).toContainText("10 / 25 XP");
+  await expect(page.locator(".mapXP")).not.toContainText("to hop");
   await snap("12-assisted");
   await button("Statistics").click();
   await page.locator("summary").click();
@@ -189,6 +191,16 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   await button("Close").click();
   for (const width of [320, 390, 768, 815, 915, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 });
+    const board = await page.locator(".board").boundingBox();
+    const panel = await page.locator("aside").boundingBox();
+    if (width > 800) {
+      expect(panel!.height).toBeCloseTo(board!.height, 0);
+      expect(panel!.y).toBeCloseTo(board!.y, 0);
+    } else {
+      expect(panel!.x).toBe(board!.x);
+      expect(panel!.width).toBe(board!.width);
+      expect(board!.x).toBeGreaterThanOrEqual(12);
+    }
     expect(
       await page.evaluate(() => document.body.scrollWidth),
     ).toBeLessThanOrEqual(width);
@@ -343,7 +355,7 @@ test("assisted XP can cross a square with reduced motion", async ({ page }) => {
   await start();
   await solve();
   await expect(button("Stage 2 current")).toBeVisible();
-  await expect(page.locator(".mapXP")).toContainText("20 XP to hop");
+  await expect(page.locator(".mapXP")).toContainText("5 / 25 XP");
   await snap("27-carried-xp");
 });
 test("storage failure keeps play available", async ({ page }) => {
@@ -360,4 +372,20 @@ test("storage failure keeps play available", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: "Storage unavailable" }),
   ).toBeVisible();
   await snap("28-storage-warning");
+});
+
+test("the last world awards max level and starts another lap", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, xp: 17975 },
+  );
+  const { start, solve, button } = ui(page);
+  await start();
+  await solve();
+  await expect(page.getByText("Level 76 reached!")).toBeVisible();
+  await expect(page.locator(".worldTitle")).toContainText("Lap 2");
+  await button("Statistics").click();
+  await expect(page.locator("dialog .level")).toContainText("Max level");
 });
