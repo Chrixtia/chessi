@@ -2,7 +2,7 @@
   --shine: #ecffb6;
   --face: #a5e666;
   --edge: #71ae3c;
-  --shade: #386527;
+  --knight: url(/launch/green.webp);
   --glow: #416041;
   --night: #101a20;
   --skyline: #162b27;
@@ -23,7 +23,7 @@
   --shine: #fff6bd;
   --face: #ffd36b;
   --edge: #ed9a22;
-  --shade: #915022;
+  --knight: url(/launch/gold.webp);
   --glow: #493974;
   --night: #0e1331;
   --skyline: #212255;
@@ -49,14 +49,14 @@
 }
 .launchArt {
   width: 2.6em;
-  aspect-ratio: 240/224;
+  aspect-ratio: 1;
   position: relative;
   margin-bottom: 0.22em;
 }
 .launchKnight {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: -6%;
+  background: var(--knight) center/contain no-repeat;
   filter: drop-shadow(0 0.16em 0.13em #060f2066);
 }
 .launchArt i {
@@ -126,20 +126,20 @@
 .launch[data-year] .launchBursts {
   display: block;
 }
-.launchBursts svg {
+.launchBursts .firework {
   position: absolute;
   width: 92%;
   left: -80%;
   top: -22%;
   color: #ffcf64;
 }
-.launchBursts svg:nth-child(2) {
+.launchBursts .firework:nth-child(2) {
   width: 65%;
   left: 104%;
   top: -19%;
   color: #88efee;
 }
-.launchBursts svg:nth-child(3) {
+.launchBursts .firework:nth-child(3) {
   width: 51%;
   left: 129%;
   top: 51%;
@@ -171,17 +171,17 @@
   font-size: 16px;
 }
 @media (max-width: 560px) {
-  .launchBursts svg:first-child {
+  .launchBursts .firework:first-child {
     left: -57%;
     top: -45%;
     width: 73%;
   }
-  .launchBursts svg:nth-child(2) {
+  .launchBursts .firework:nth-child(2) {
     left: 91%;
     top: -32%;
     width: 56%;
   }
-  .launchBursts svg:nth-child(3) {
+  .launchBursts .firework:nth-child(3) {
     left: 106%;
     width: 41%;
   }
@@ -198,19 +198,19 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .launchPiece {
+  .launchKnight {
     animation: launch-float 1.6s ease-in-out infinite alternate;
   }
   .launchMeter span {
     animation: launch-sweep 1s ease-in-out infinite alternate;
   }
-  .launchBursts svg {
+  .launchBursts .firework {
     animation: launch-bloom 0.65s ease-out backwards;
   }
-  .launchBursts svg:nth-child(2) {
+  .launchBursts .firework:nth-child(2) {
     animation-delay: 0.08s;
   }
-  .launchBursts svg:nth-child(3) {
+  .launchBursts .firework:nth-child(3) {
     animation-delay: 0.16s;
   }
 }

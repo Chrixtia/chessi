@@ -36,11 +36,12 @@ export function pieceSource(
   color: string,
   type: string,
 ) {
-  const dir =
-    set && Object.hasOwn(pieceSets, set)
-      ? "/pieces/" + pieceSets[set as keyof typeof pieceSets].dir
-      : "/merida";
-  return dir + "/" + color + type.toUpperCase() + ".svg";
+  const file = color + type.toUpperCase();
+  if (set && Object.hasOwn(pieceSets, set)) {
+    const { dir } = pieceSets[set as keyof typeof pieceSets];
+    return `/pieces/${dir}/${file}.webp`;
+  }
+  return `/merida/${file}.svg`;
 }
 export function pawnStyle(name?: string) {
   const pawn = pawns[name as keyof typeof pawns];

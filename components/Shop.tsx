@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Check, Gem, ShoppingBag } from "lucide-react";
 import {
   boards,
@@ -54,6 +55,17 @@ export function Shop({
   theme: string;
   choose: (name: Style) => void;
 }) {
+  const catalog = useRef<HTMLDivElement>(null);
+  const [category, setCategory] = useState<string>(groups[0].base);
+  function trackCategory() {
+    const list = catalog.current!;
+    const shelves = Array.from(list.querySelectorAll("section"));
+    const bottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+    const visible = bottom
+      ? shelves.at(-1)
+      : shelves.findLast((s) => s.offsetTop <= list.scrollTop + 24);
+    setCategory(visible?.id ?? groups[0].base);
+  }
   return (
     <>
       <div className="shopHeader">
@@ -62,12 +74,14 @@ export function Shop({
         </h2>
         <p className="wallet" role="status">
           <Gem size={18} />
-          {s.points} gems available
+          {s.points.toLocaleString("en-US")} gems available
         </p>
         <div className="categories">
           {groups.map(({ heading, base }) => (
             <button
               key={base}
+              aria-current={category === base ? "location" : undefined}
+              aria-controls={base}
               data-sound="select"
               onClick={() =>
                 document
@@ -80,65 +94,67 @@ export function Shop({
           ))}
         </div>
       </div>
-      <p className="muted">
-        Buy once and equip instantly. Earn gems with clean solves.
-      </p>
-      {groups.map(({ heading, base, items }) => {
-        const selected =
-          base === "Pine"
-            ? (s.pawn ?? base)
-            : base === "Merida"
-              ? (s.pieces ?? base)
-              : theme;
-        const shelf = { [base]: { cost: 0 }, ...items };
-        return (
-          <section className="shelf" key={base} id={base}>
-            <h3>{heading}</h3>
-            <div className="collection">
-              {(Object.entries(shelf) as [Style, { cost: number }][])
-                .sort((a, b) => a[1].cost - b[1].cost)
-                .map(([name, { cost }]) => {
-                  const active = selected === name;
-                  const owned = !cost || s.owned?.includes(name);
-                  return (
-                    <button
-                      key={name}
-                      className="shopItem"
-                      aria-pressed={active}
-                      disabled={active || (!owned && s.points < cost)}
-                      aria-label={
-                        active
-                          ? name + " equipped"
-                          : owned
-                            ? "Equip " + name
-                            : "Buy " + name + " for " + cost + " gems"
-                      }
-                      data-sound={owned ? "equip" : "reward"}
-                      onClick={() => choose(name)}
-                    >
-                      <Preview base={base} name={name} />
-                      <b>{name}</b>
-                      <span>
-                        {active ? (
-                          <>
-                            <Check size={15} /> Equipped
-                          </>
-                        ) : owned ? (
-                          "Equip"
-                        ) : (
-                          <>
-                            <Gem size={15} />
-                            {cost}
-                          </>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-            </div>
-          </section>
-        );
-      })}
+      <div className="shopCatalog" ref={catalog} onScroll={trackCategory}>
+        <p className="muted">
+          Buy once and equip instantly. Earn gems with clean solves.
+        </p>
+        {groups.map(({ heading, base, items }) => {
+          const selected =
+            base === "Pine"
+              ? (s.pawn ?? base)
+              : base === "Merida"
+                ? (s.pieces ?? base)
+                : theme;
+          const shelf = { [base]: { cost: 0 }, ...items };
+          return (
+            <section className="shelf" key={base} id={base}>
+              <h3>{heading}</h3>
+              <div className="collection">
+                {(Object.entries(shelf) as [Style, { cost: number }][])
+                  .sort((a, b) => a[1].cost - b[1].cost)
+                  .map(([name, { cost }]) => {
+                    const active = selected === name;
+                    const owned = !cost || s.owned?.includes(name);
+                    return (
+                      <button
+                        key={name}
+                        className="shopItem"
+                        aria-pressed={active}
+                        disabled={active || (!owned && s.points < cost)}
+                        aria-label={
+                          active
+                            ? name + " equipped"
+                            : owned
+                              ? "Equip " + name
+                              : "Buy " + name + " for " + cost + " gems"
+                        }
+                        data-sound={owned ? "equip" : "reward"}
+                        onClick={() => choose(name)}
+                      >
+                        <Preview base={base} name={name} />
+                        <b>{name}</b>
+                        <span>
+                          {active ? (
+                            <>
+                              <Check size={15} /> Equipped
+                            </>
+                          ) : owned ? (
+                            "Equip"
+                          ) : (
+                            <>
+                              <Gem size={15} />
+                              {cost}
+                            </>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </>
   );
 }

@@ -12,3 +12,4 @@ convert art/sheet.png -crop 180x200+1754+990 +repage -quality 96 public/map/pawn
 for name in monarch orbit fox panda bear; do
  convert "art/$name.png" -quality 96 "public/map/$name.webp"
 done
+SAVE=1 SAMPLES=24 blender -b -t 4 --python-exit-code 1 -P art/studio.py

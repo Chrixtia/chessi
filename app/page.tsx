@@ -425,7 +425,7 @@ export default function Home() {
           {year && start && <Fireworks map={false} />}
           <header className="identity">
             <h1>
-              <img src="/icon.svg" alt="" />
+              <img src="/chessi-192.png" alt="" />
               Chessi
             </h1>
             {year && <NewYearBadge year={year} />}

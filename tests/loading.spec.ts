@@ -34,6 +34,16 @@ for (const day of [1, 7, 8]) {
           visible: festive,
         });
         if (festive) await expect(launch).toHaveAttribute("data-year", "2027");
+        const knight = launch.locator(".launchKnight");
+        await expect(knight).toHaveCSS(
+          "background-image",
+          festive ? /gold\.webp/ : /green\.webp/,
+        );
+        await knight.evaluate(async (el) => {
+          const image = new Image();
+          image.src = getComputedStyle(el).backgroundImage.split('"')[1];
+          await image.decode();
+        });
         if (day === 1)
           expect(
             await launch.evaluate(
@@ -77,14 +87,14 @@ test("delayed equipped art holds the splash briefly and cannot trap the player",
   const piece = new Promise<void>((done) => {
     release = done;
   });
-  await page.route("**/pieces/jade/wK.svg", async (route) => {
+  await page.route("**/pieces/jade/wK.webp", async (route) => {
     await piece;
     await route.continue();
   });
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(
-      page.locator('.board img[src="/pieces/jade/wK.svg"]'),
+      page.locator('.board img[src="/pieces/jade/wK.webp"]'),
     ).toHaveCount(1);
     await page.waitForTimeout(850);
     await expect(page.locator(".launch")).toBeVisible();
@@ -95,7 +105,7 @@ test("delayed equipped art holds the splash briefly and cannot trap the player",
     release();
   }
   await page
-    .locator('.board img[src="/pieces/jade/wK.svg"]')
+    .locator('.board img[src="/pieces/jade/wK.webp"]')
     .evaluate((el) => (el as HTMLImageElement).decode());
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
 });
