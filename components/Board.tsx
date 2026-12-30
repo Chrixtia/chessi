@@ -149,7 +149,7 @@ export function Board({
           </button>
         );
       })}
-      {promo && (
+      {promo && !disabled && (
         <div className="promotion">
           {(["q", "r", "b", "n"] as const).map((t) => (
             <button

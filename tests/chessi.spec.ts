@@ -195,3 +195,25 @@ test("stage 15 map and local-only progress", async ({ page, browser }) => {
   await expect(guest.getByText("0 XP", { exact: true })).toBeVisible();
   await guest.close();
 });
+test("closing during engine analysis preserves the first miss", async ({
+  page,
+}) => {
+  const { square, start, snap } = ui(page);
+  await page.route("**/engine/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await route.abort();
+  });
+  await start();
+  await square("e5").click();
+  await square("c6").click();
+  await expect(page.getByText("Analyzing move…")).toBeVisible();
+  await snap("29-analysis");
+  await page.reload();
+  await expect(ui(page).button("Solve Puzzles")).toBeEnabled();
+  await square("f3").click();
+  await square("f7").click();
+  await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
+  await square("f7").click();
+  await square("d7").click();
+  await expect(page.getByText("-17 Elo · +25 points · +10 XP")).toBeVisible();
+});

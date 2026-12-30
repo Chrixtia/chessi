@@ -147,6 +147,8 @@ export default function Home() {
     if (uci !== p.moves[index] && !test.isCheckmate()) {
       setWrong(uci);
       setPhase("thinking");
+      // Record the miss even if the tab closes while Stockfish is loading.
+      setProfile(assist(profile, p));
       let credit = 0;
       try {
         const verdict = await judge(game.fen(), uci, p.moves[index]);
