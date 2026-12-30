@@ -104,11 +104,10 @@ def sphere():
  for c in (light,dark):mesh.materials.append(material(c))
  for f,t in zip(mesh.polygons,tiles):f.material_index=t;f.use_smooth=True
  form(mesh,(0,0,0),(1,1,1),name='Globe')
-def tuft(p,k):
+def tuft(p,k,normal):
  for j in range(3):
-  stem(p,.055*k,random.uniform(.16,.3)*k,random.choice([lo,hi]),.01,5,Vector(((j-1)*.55,1,.3)).normalized())
-def prop(x,y,k):
- p=ground(x,y)-Vector((0,.07,0))
+  stem(p,.055*k,random.uniform(.16,.3)*k,random.choice([lo,hi]),.01,5,(normal+Vector(((j-1)*.65,.5,0))).normalized())
+def prop(p,k):
  trunk='855034'
  def up(t):return p+Vector((0,t*k,0))
  if kind in ('pine','fir','moon'):
@@ -160,7 +159,63 @@ def prop(x,y,k):
   ball(up(2.3),.09*k,hi)
   ball(up(.8)+Vector((0,0,.33*k)),(.09*k,.19*k,.05*k),'4f4654')
 
+
 R=6.9;Y=-4.48
+center=Vector((0,Y,0))
+up_axis=Vector((0,1,0))
+
+def mix(a,b,amount):
+ return bytes(round(x+(y-x)*amount) for x,y in zip(bytes.fromhex(a),bytes.fromhex(b))).hex()
+
+def patch(p,normal,width,height,c):
+ # An ellipsoid with its equator just below the surface blends into the tiles.
+ return form(shape(c,-1,2,False),p-normal*height*.25,
+             (width,width*.83,height),normal,'Ground cover')
+
+def planted(x,y,k):
+ surface=ground(x,y)
+ normal=(surface-center).normalized()
+ tangent=normal.cross(Vector((0,0,1))).normalized()
+ along=normal.cross(tangent)
+ # Keep the silhouettes legible near the camera while leaning out over the rim.
+ axis=normal.lerp(up_axis,.42).normalized()
+ tilt=up_axis.rotation_difference(axis)
+ root=surface-normal*(.15*k)
+ assert (root-center).length<R
+ start=len(scene.objects)
+ prop(root,k)
+ # Rotate the whole model about the buried root, including branches and fruit.
+ for obj in list(scene.objects)[start:]:
+  obj.location=root+tilt@(obj.location-root)
+  obj.rotation_euler=(tilt@obj.rotation_euler.to_quaternion()).to_euler()
+
+ patch(surface,normal,.56*k,.22*k,soil)
+ for _ in range(4):
+  angle=random.uniform(0,2*pi)
+  side=tangent*cos(angle)+along*sin(angle)
+  foot=center+R*(surface-center+side*.4*k).normalized()
+  patch(foot,normal,random.uniform(.2,.35)*k,.14*k,random.choice((soil,moss)))
+  if random.random()<.65:
+   tuft(foot-normal*.06*k,k*random.uniform(.65,1.1),normal)
+  else:
+   patch(foot+side*.09*k,normal,.16*k,.19*k,stone)
+
+def scatter(x,y):
+ surface=ground(x,y)
+ normal=(surface-center).normalized()
+ if random.random()<.36:
+  radius=random.uniform(.12,.33)
+  patch(surface,normal,radius,radius*1.02,random.choice((peaks,stone)))
+ else:
+  tuft(surface-normal*.05,random.uniform(.65,1.4),normal)
+  if random.random()<.5:
+   for _ in range(3):
+    # Each flower head has a stem embedded in the same turf as the grass.
+    axis=(normal+Vector((random.uniform(-.6,.6),.55,0))).normalized()
+    height=random.uniform(.15,.26)
+    stem(surface-normal*.035,.017,height,lo,1,5,axis)
+    ball(surface-normal*.035+axis*height,random.uniform(.045,.075),random.choice((accent,cloud)))
+
 for idx,line in enumerate(biomes,1):
  if idx<int(os.getenv('FIRST','1')) or idx>int(os.getenv('LAST','15')):continue
  for o in list(scene.objects):
@@ -168,6 +223,9 @@ for idx,line in enumerate(biomes,1):
  random.seed(432+idx)
  light,dark,hi,lo,accent,peaks,cloud,kind=line.split()
  mid=bytes((a+b)//2 for a,b in zip(bytes.fromhex(hi),bytes.fromhex(lo))).hex()
+ soil=mix(dark,lo,.36)
+ moss=mix(light,hi,.41)
+ stone=mix(peaks,'b0af9a',.65)
  sphere()
  for j in range(10):
   x=-5+j*1.15;h=random.uniform(1.7,3.5)
@@ -179,23 +237,16 @@ for idx,line in enumerate(biomes,1):
    size=.58-abs(j)*.14
    ball((x+j*.39,y-abs(j)*.065,-2),(.59,size,.4),cloud)
  for side in [-1,1]:
-  for j in range(5):
-   x=side*(1.22+j*.68)+random.uniform(-.08,.08)
-   prop(x,Y+sqrt(R**2-x*x)-random.uniform(.08,.28),random.uniform(.25,.63))
-  for j,(x,y,k) in enumerate([(4.41,.22,1.42),(3.4,1.02,.71),(3.01,-.26,.59),(4.84,-1.67,.86),(4.26,-3.23,1.22),(3.03,-4.75,.88)]):
-   prop(side*(x+random.uniform(-.15,.18)),y+random.uniform(-.33,.14),k*random.uniform(.8,1.24))
-  for j in range(36):
-   x=side*random.uniform(2.5,5.1);y=random.uniform(-5,1.2)
-   if x*x+(y-Y)**2>R*R-1:continue
-   p=ground(x,y)
-   if j%4==0:
-    w=random.uniform(.14,.45)
-    ball(p,(w,w*.68,w*.8),random.choice([peaks,'acaaa0','8b9192']),2,False)
-   else:
-    tuft(p,random.uniform(.65,1.6))
-    if j%2:
-     for a in range(3):
-      ball(p+Vector((random.uniform(-.14,.14),random.uniform(.08,.23),.13)),random.uniform(.045,.085),accent if j%3 else cloud)
+  # Small silhouettes along the crest, larger staggered clusters down the flanks.
+  for j in range(6):
+   x=side*(1.26+j*.63)+random.uniform(-.19,.19)
+   planted(x,Y+sqrt(R**2-x*x)-random.uniform(.10,.44),random.uniform(.32,.66))
+  for x,y,k in [(3.88,.2,1.19),(3.03,.86,.61),(2.82,-.48,.57),
+                (4.46,-1.34,.95),(3.72,-3.28,1.15),(2.96,-4.8,.74)]:
+   planted(side*(x+random.uniform(-.12,.2)),y+random.uniform(-.36,.29),k*random.uniform(.82,1.19))
+  for _ in range(38):
+   x=side*random.uniform(2.55,5.06);y=random.uniform(-5,1.2)
+   if x*x+(y-Y)**2<R*R-1:scatter(x,y)
  scene.render.filepath=os.path.abspath('art/world-%02d.png'%idx)
  if idx==1 and os.getenv('SAVE'):b.ops.wm.save_as_mainfile(filepath=os.path.abspath('art/ladder.blend'))
  b.ops.render.render(write_still=True)
