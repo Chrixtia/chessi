@@ -3,13 +3,14 @@ import puzzles from "./puzzles.json";
 export type Puzzle = (typeof puzzles)[number];
 const byId = new Map(puzzles.map((p) => [p.id, p]));
 export type Result = {
+  evaluation?: string;
   id: string;
   outcome: "clean" | "assisted" | "skipped";
   delta: number;
   points: number;
   xp: number;
 };
-export const initial = {
+const base = {
   rating: 1000,
   points: 0,
   xp: 0,
@@ -19,7 +20,12 @@ export const initial = {
   assisted: false,
   penalty: 0,
 };
-export type Profile = typeof initial;
+export type Profile = typeof base & {
+  engineChecks?: number;
+  closeMoves?: number;
+  evaluation?: string;
+};
+export const initial: Profile = base;
 export function match(player: Profile) {
   if (!player.history.length) return puzzles[0];
   const seen = new Set(
@@ -60,12 +66,15 @@ export function finish(s: Profile, p: Puzzle): Profile {
   const xp = clean ? 25 : 10;
   const result: Result = {
     id: p.id,
+    ...(s.evaluation ? { evaluation: s.evaluation } : {}),
     outcome: clean ? "clean" : "assisted",
     points,
     xp,
     delta,
   };
   return {
+    engineChecks: s.engineChecks ?? 0,
+    closeMoves: s.closeMoves ?? 0,
     rating: s.rating + delta,
     points: s.points + points,
     xp: s.xp + xp,

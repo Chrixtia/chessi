@@ -5,6 +5,7 @@ import {
   Flame,
   ChartNoAxesColumnIncreasing,
   History,
+  Cpu,
 } from "lucide-react";
 import { Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
@@ -50,6 +51,15 @@ export function Level({ s }: { s: Profile }) {
   );
 }
 export function Stats({ s }: { s: Profile }) {
+  let best = 0,
+    streak = 0,
+    clean = 0;
+  for (const result of s.history) {
+    if (result.outcome === "clean") {
+      clean++;
+      best = Math.max(best, ++streak);
+    } else streak = 0;
+  }
   return (
     <>
       <h2>
@@ -63,10 +73,26 @@ export function Stats({ s }: { s: Profile }) {
         </p>
         <p>
           Clean solves{" "}
-          <b>{s.history.filter((r) => r.outcome === "clean").length}</b>
+          <b>
+            {clean} ({s.solved ? Math.round((clean * 100) / s.solved) : 0}%)
+          </b>
+        </p>
+        <p>
+          Best streak <b>{best}</b>
         </p>
         <p>
           Total XP <b>{s.xp}</b>
+        </p>
+      </div>
+      <h3>
+        <Cpu size={18} /> Stockfish 18
+      </h3>
+      <div className="summary">
+        <p>
+          Moves analyzed <b>{s.engineChecks ?? 0}</b>
+        </p>
+        <p>
+          Within 1.5 pawns of the line <b>{s.closeMoves ?? 0}</b>
         </p>
       </div>
       <h3>
@@ -90,6 +116,7 @@ export function Stats({ s }: { s: Profile }) {
             <p>
               +{r.points} points · +{r.xp} XP
             </p>
+            {r.evaluation && <p>Stockfish · {r.evaluation}</p>}
           </details>
         ))}
       <p className="muted">

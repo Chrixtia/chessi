@@ -1,268 +1,307 @@
-import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
+  ArrowRight,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Expand,
+  ChevronUp,
+  Crosshair,
+  Crown,
   Flag,
   LockKeyhole,
-  Map as MapIcon,
+  Star,
+  ChartColumn,
+  Gem,
 } from "lucide-react";
 import { gsap } from "gsap";
+import { progress, stages, tileXP, worlds } from "../lib/trail";
 
-export const worlds = [
-  ["Pinecrest", "#358cc6", "#adeeff"],
-  ["Cactus Canyon", "#d6633c", "#ffdb8d"],
-  ["Snowcap Summit", "#5578c6", "#c7f6ff"],
-  ["Cherry Grove", "#bf6897", "#ffe4d8"],
-  ["Crystal Caves", "#5541a3", "#d8a0ff"],
-  ["Palm Island", "#138fa7", "#adfff5"],
-  ["Autumn Woods", "#b85842", "#ffc36a"],
-  ["Mushroom Vale", "#24768b", "#afe4cb"],
-  ["Rook Heights", "#435575", "#c6ceef"],
-  ["Ember Ridge", "#78263c", "#ffa256"],
-  ["Wisteria Way", "#865ab5", "#ffd5e4"],
-  ["Coral Coast", "#206fb7", "#83ffff"],
-  ["Ancient Ruins", "#815644", "#f4deb0"],
-  ["Moonlit Pines", "#282563", "#807bc8"],
-  ["Crown Citadel", "#d16639", "#ffec9e"],
-] as const;
-export const stages = 20;
-export const currentWorld = (solved: number) =>
-  Math.floor(solved / stages) % worlds.length;
-export const worldName = (solved: number) => worlds[currentWorld(solved)][0];
-const tau = Math.PI * 2;
-
-// Project each point onto the same sphere as the Blender camera (radius 69%, horizon 25.8%).
-function point(step: number, camera: number, world: number) {
-  const latitude = Math.min(Math.PI / 2, 0.21 + 0.222 * (step - camera));
-  const longitude =
-    0.294 *
-    Math.sin((step - 0.58) * (1.63 + 0.12 * Math.sin(world)) + world * 2.1);
-  const scale = Math.max(0.1, Math.cos(latitude));
+const stride = 110;
+const tile = (step: number, camera: number) => {
+  const angle = Math.min(1.52, 0.42 + (step - camera) * 0.265);
+  const scale = Math.cos(angle);
   return {
-    x: 50 + 69 * Math.sin(longitude) * scale,
-    y: 94.8 - 69 * Math.sin(latitude),
+    x: 50 + [0, 16, 0, -16][(step + 4) % 4] * scale,
+    y: 94.8 - 69 * Math.sin(angle),
     scale,
   };
-}
-function trail(camera: number, world: number) {
-  const edge = (side: number) =>
-    Array.from({ length: 101 }, (_, i) => {
-      const { x, y, scale } = point(camera - 2 + i * 0.085, camera, world);
-      return (x + side * scale * 5).toFixed(2) + "," + y.toFixed(2);
-    });
-  return "M" + edge(1).join(" L") + " L" + edge(-1).reverse().join(" L") + " Z";
-}
+};
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Journey({
-  solved,
-  open,
-  preview,
+  xp,
+  gain,
+  title,
+  reward,
+  next,
+  stats,
 }: {
-  solved: number;
-  open?: () => void;
-  preview?: number;
+  xp: number;
+  gain: number;
+  title: string;
+  reward: string;
+  next: () => void;
+  stats: () => void;
 }) {
-  const active = currentWorld(solved);
-  const world = preview ?? active;
-  const [title, sky, mist] = worlds[world];
-  const count = solved % stages;
-  const done = solved >= worlds.length * stages || world < active;
-  const stage = world === active ? count : done ? stages : 0;
-  const prior = useRef(solved);
-  const [travel, setTravel] = useState(1);
-  const [note, tell] = useState("");
+  const active = progress(xp);
+  const previous = progress(xp - gain);
+  const current = active.world * stages + active.stage;
+  const hopping = previous.step !== active.step;
+  const viewport = useRef<HTMLDivElement>(null);
+  const [camera, setCamera] = useState(current);
+  const [jump, setJump] = useState(1);
+  const [selected, select] = useState<number>();
   useLayoutEffect(() => {
-    tell("");
-    if (
-      preview !== undefined ||
-      prior.current + 1 !== solved ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      prior.current = solved;
-      setTravel(1);
-      return;
-    }
-    prior.current = solved;
-    const frame = { progress: 0 };
-    setTravel(0);
-    const move = gsap.to(frame, {
-      progress: 1,
-      duration: 1.15,
+    const el = viewport.current!;
+    el.scrollTop = current * stride;
+    if (!hopping || reduced()) return;
+    const motion = { t: 0 };
+    setJump(0);
+    const tween = gsap.to(motion, {
+      t: 1,
+      delay: 0.35,
+      duration: 0.95,
       ease: "power2.inOut",
-      onUpdate: () => setTravel(frame.progress),
+      onUpdate: () => setJump(motion.t),
     });
     return () => {
-      move.kill();
+      tween.kill();
     };
-  }, [solved, preview]);
-  const camera = Math.min(stage, stages - 1) - 1 + travel;
-  const path = trail(camera, world);
-  const jump = Math.min(1, travel * 1.7);
-  const pawn = point(stage - 1 + jump, camera, world);
+  }, [current, hopping]);
+  function travel(step: number) {
+    viewport.current?.scrollTo({
+      top: step * stride,
+      behavior:
+        reduced() || Math.abs(step - camera) >= stages ? "instant" : "smooth",
+    });
+  }
+  const world = Math.floor((camera + 0.5) / stages);
+  const offset = world * stages;
+  const [name, sky, mist] = worlds[world];
+  const view = camera - offset - (1 - jump);
+  const level = Math.round(camera) - offset;
+  const nextWorld = (world + 1) % worlds.length;
+  const gate = tile(stages, view);
+  const pawnStep = active.stage;
+  const from = tile(pawnStep - 1, view),
+    to = tile(pawnStep, view);
+  const arc = Math.sin(jump * Math.PI);
+  const image =
+    "url(/map/world-" + String(world + 1).padStart(2, "0") + ".webp)";
+  const total = stages * worlds.length;
   return (
-    <section
-      className="journey"
-      aria-label={title + " map"}
-      style={{ "--sky": sky, "--mist": mist } as CSSProperties}
+    <div
+      className="atlas"
+      style={
+        { "--sky": sky, "--mist": mist, "--scene": image } as CSSProperties
+      }
     >
       <div
-        className="landscape"
-        key={world}
-        style={{
-          backgroundImage:
-            "url(/map/world-" + String(world + 1).padStart(2, "0") + ".webp)",
-          transform: "scale(" + (1 + Math.sin(travel * Math.PI) * 0.028) + ")",
-        }}
-      />
-      <svg
-        viewBox="0 0 100 100"
-        className="trail"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path
-          d={path}
-          fill="#b67930"
-          stroke="#744217"
-          strokeWidth=".65"
-          opacity=".48"
-        />
-        <path
-          d={path}
-          transform="translate(0 -.3)"
-          fill="#fce29a"
-          stroke="#ffefb2"
-          strokeWidth=".35"
-        />
-      </svg>
-      <div className="steps">
-        {Array.from({ length: stages + 6 }, (_, i) => {
-          if (i < camera - 0.94 || i > camera + 5.4) return null;
-          const { x, y, scale } = point(i, camera, world);
-          const current = stage === i && active === world;
-          const reached = i < stage;
-          const level = (i % stages) + 1;
-          const label =
-            "Stage " +
-            level +
-            (current ? " current" : reached ? " complete" : " locked");
-          return (
-            <button
-              key={i}
-              className={
-                "medal " +
-                (current
-                  ? "here"
-                  : reached
-                    ? "earned"
-                    : i >= stages
-                      ? "beyond"
-                      : "")
-              }
-              aria-label={label}
-              style={
-                {
-                  "--factor": scale,
-                  left: x + "%",
-                  top: y + "%",
-                  opacity: Math.min(1, (94 - y) / 9),
-                  zIndex: 30 - i,
-                } as CSSProperties
-              }
-              onClick={() => tell(note ? "" : label)}
-            >
-              <span>{reached ? <Check strokeWidth={4} /> : level}</span>
-            </button>
+        className="scrollMap"
+        tabIndex={0}
+        aria-label="Scroll through journey"
+        ref={viewport}
+        onScroll={(e) => {
+          setCamera(
+            Math.max(
+              0,
+              Math.min(total - 1, e.currentTarget.scrollTop / stride),
+            ),
           );
-        })}
-        {active === world && (
-          <div
-            className="walker"
-            style={{
-              left: pawn.x + "%",
-              top: pawn.y - Math.sin((jump * tau) / 2) * 7 + "%",
-              width: 22 * pawn.scale + "%",
-              height: "min(21%,24cqw)",
-              transform:
-                "translate(-50%,-84%) rotate(" +
-                Math.sin(jump * tau) * 9 +
-                "deg)",
-            }}
-          />
-        )}
-      </div>
-      <div className="worldTitle">
-        <span className="worldNo">
-          <Flag size={17} fill="currentColor" />
-          {preview === undefined ? count + 1 + "/" + stages : world + 1}
-        </span>
-        <h2>{title}</h2>
-        {open && (
-          <button className="seeMaps" aria-label="Explore maps" onClick={open}>
-            <Expand size={19} />
-          </button>
-        )}
-      </div>
-      {note && (
-        <button className="note" onClick={() => tell("")}>
-          {note}
-        </button>
-      )}
-    </section>
-  );
-}
-
-export function Atlas({ solved }: { solved: number }) {
-  const active = currentWorld(solved);
-  const [index, show] = useState(active);
-  const completed = solved >= stages * worlds.length || index < active;
-  return (
-    <>
-      <h2>
-        <MapIcon />
-        Maps
-      </h2>
-      <Journey solved={solved} preview={index} />
-      <div className="worldChooser">
-        <button
-          className="tool"
-          aria-label="Previous map"
-          onClick={() => show((index + worlds.length - 1) % worlds.length)}
-        >
-          <ChevronLeft />
-        </button>
-        <div>
-          <b>
-            Map {index + 1} of {worlds.length}
-          </b>
-          <p>
-            {index === active ? (
-              "Stage " + ((solved % stages) + 1) + " of " + stages
-            ) : completed ? (
-              "Completed"
-            ) : (
-              <>
-                <LockKeyhole size={13} /> {index * stages - solved} solves to
-                unlock
-              </>
-            )}
-          </p>
+          select(undefined);
+        }}
+      >
+        <div style={{ height: "calc(100% + " + (total - 1) * stride + "px)" }}>
+          <section className="journey" aria-label={name + " map"}>
+            <div className="landscape" key={world}>
+              <div className="rays" />
+              {Array.from({ length: 28 }, (_, i) => (
+                <i
+                  className="spark"
+                  key={i}
+                  style={{
+                    left: ((i * 37) % 99) + "%",
+                    top: 20 + ((i * 43) % 76) + "%",
+                    animationDelay: -i * 0.37 + "s",
+                  }}
+                />
+              ))}
+              {Array.from({ length: stages }, (_, i) => {
+                if (i < view - 1.5 || i > view + 3.75) return null;
+                const { x, y, scale } = tile(i, view);
+                const here = offset + i === current;
+                const earned = offset + i < current;
+                const label =
+                  "Stage " +
+                  (i + 1) +
+                  (here ? " current" : earned ? " complete" : " locked");
+                return (
+                  <button
+                    key={i}
+                    className={
+                      "tile " + (here ? "here" : earned ? "earned" : "")
+                    }
+                    aria-label={label}
+                    style={
+                      {
+                        left: x + "%",
+                        top: y + "%",
+                        zIndex: stages - i,
+                        "--scale": scale,
+                      } as CSSProperties
+                    }
+                    onClick={() => select(selected === i ? undefined : i)}
+                  >
+                    <span>
+                      {here ? null : earned ? (
+                        <Check />
+                      ) : i === stages - 1 ? (
+                        <Crown />
+                      ) : (
+                        i + 1
+                      )}
+                    </span>
+                    {!here && !earned && (i + 1) % 5 === 0 && (
+                      <Gem className="treasure" />
+                    )}
+                  </button>
+                );
+              })}
+              {view >= stages - 3 && (
+                <button
+                  className="gate"
+                  style={{ top: gate.y + "%" }}
+                  onClick={() => travel(nextWorld * stages)}
+                >
+                  <Flag fill="currentColor" size={16} />
+                  {worlds[nextWorld][0]} <ArrowRight size={16} />
+                </button>
+              )}
+              {world === active.world &&
+                pawnStep >= view - 1.5 &&
+                pawnStep <= view + 3.75 && (
+                  <div
+                    className="walker"
+                    style={{
+                      left: from.x + (to.x - from.x) * jump + "%",
+                      top: from.y + (to.y - from.y) * jump - arc * 12 + "%",
+                      width: 19 * to.scale + "%",
+                      transform:
+                        "translate(-50%,-83%) rotate(" + arc * 9 + "deg)",
+                    }}
+                  >
+                    <ChevronDown />
+                  </div>
+                )}
+              {hopping && jump === 1 && camera === current && (
+                <div
+                  className="burst"
+                  style={{ left: to.x + "%", top: to.y + "%" }}
+                >
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <Star key={i} style={{ rotate: i * 30 + "deg" }} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
+      </div>
+      <div className="mapTop">
+        <div className="worldTitle">
+          <button
+            aria-label="Previous map"
+            onClick={() =>
+              travel(((world + worlds.length - 1) % worlds.length) * stages)
+            }
+          >
+            <ChevronLeft />
+          </button>
+          <div>
+            <small>
+              <Flag size={14} /> Map {world + 1} of {worlds.length}
+              {active.lap > 0 ? " · Lap " + (active.lap + 1) : ""}
+            </small>
+            <h2>{name}</h2>
+          </div>
+          <button
+            aria-label="Next map"
+            onClick={() => travel(nextWorld * stages)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <div className="mapStatus" role="status">
+          {selected !== undefined ? (
+            "Stage " +
+            (selected + 1) +
+            " · " +
+            (offset + selected > current
+              ? (offset + selected - current) * tileXP -
+                active.remainder +
+                " XP to unlock"
+              : offset + selected === current
+                ? "Current"
+                : "Complete")
+          ) : world > active.world ? (
+            <>
+              <LockKeyhole size={15} />
+              {(offset - current) * tileXP - active.remainder} XP to unlock
+            </>
+          ) : world < active.world ? (
+            "Map complete"
+          ) : (
+            "Stage " + (level + 1) + " of " + stages
+          )}
+        </div>
+      </div>
+      <div className="mapTools">
         <button
-          className="tool"
-          aria-label="Next map"
-          onClick={() => show((index + 1) % worlds.length)}
+          aria-label="Previous square"
+          disabled={camera === 0}
+          onClick={() => travel(Math.round(camera) - 1)}
         >
-          <ChevronRight />
+          <ChevronUp />
+        </button>
+        <button aria-label="Find my pawn" onClick={() => travel(current)}>
+          <Crosshair />
+        </button>
+        <button
+          aria-label="Next square"
+          disabled={camera === total - 1}
+          onClick={() => travel(Math.round(camera) + 1)}
+        >
+          <ChevronDown />
         </button>
       </div>
-      {index !== active && (
-        <button className="backTo" onClick={() => show(active)}>
-          Return to {worldName(solved)}
-        </button>
-      )}
-    </>
+      <div className="mapCard">
+        <div>
+          <h2>{title}</h2>
+          <p>{reward}</p>
+        </div>
+        <div className="mapXP">
+          <Star fill="currentColor" size={17} />
+          {xp} XP
+          <div className="track">
+            <span
+              style={{
+                width:
+                  jump < 1 ? "100%" : (active.remainder / tileXP) * 100 + "%",
+              }}
+            />
+          </div>
+          {jump < 1 ? "Hop ready" : tileXP - active.remainder + " XP to hop"}
+        </div>
+        <div className="controls">
+          <button className="primary" onClick={next}>
+            {gain ? "Next puzzle" : "Back to start"} <ArrowRight />
+          </button>
+          <button className="tool" aria-label="Statistics" onClick={stats}>
+            <ChartColumn />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -79,6 +79,8 @@ export async function judge(fen: string, played: string, expected: string) {
           ? "Close evaluation. Find the puzzle line."
           : "The puzzle line scores " + best.label + ".";
     return {
+      evaluation:
+        move.san + " (" + actual.label + ") · Puzzle line (" + best.label + ")",
       text: `${move.san} ${detail} (${actual.label}). ${reason}`,
       credit: loss <= 50 ? 0.4 : loss <= 150 ? 0.2 : 0,
     };

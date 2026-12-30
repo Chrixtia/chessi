@@ -37,3 +37,30 @@ test("engine partial credit, retry protection, and hints", () => {
   assert.equal(finish(miss, p).xp, 10);
   assert.equal(loadProfile("{").rating, 1000);
 });
+
+import { progress } from "../lib/trail";
+test("XP carries across assisted hops, maps, and laps", () => {
+  assert.equal(progress(20).stage, 0);
+  assert.deepEqual(progress(30), {
+    step: 1,
+    world: 0,
+    stage: 1,
+    remainder: 5,
+    lap: 0,
+  });
+  assert.equal(progress(495).world, 0);
+  assert.deepEqual(progress(505), {
+    step: 20,
+    world: 1,
+    stage: 0,
+    remainder: 5,
+    lap: 0,
+  });
+  assert.deepEqual(progress(7500), {
+    step: 300,
+    world: 0,
+    stage: 0,
+    remainder: 0,
+    lap: 1,
+  });
+});

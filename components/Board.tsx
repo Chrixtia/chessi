@@ -1,8 +1,11 @@
 import { useState, useRef } from "react";
 import { Chess, type Square } from "chess.js";
+import { Dialog } from "./Dialog";
+import { ArrowDown, Crown } from "lucide-react";
 import Piece from "./Piece";
 type Props = {
   game: Chess;
+  blank: boolean;
   flip: boolean;
   disabled: boolean;
   hint: string;
@@ -20,6 +23,7 @@ const names = {
 };
 export function Board({
   game,
+  blank,
   flip,
   disabled,
   hint,
@@ -43,7 +47,7 @@ export function Board({
     if (d.image) d.image.style.transform = "";
     drag.current = null;
   }
-  const last = game.history({ verbose: true }).at(-1);
+  const last = blank ? undefined : game.history({ verbose: true }).at(-1);
   const squares = Array.from(
     { length: 64 },
     (_, i) => ("abcdefgh"[i % 8] + (8 - Math.floor(i / 8))) as Square,
@@ -68,7 +72,7 @@ export function Board({
   return (
     <div className="board" aria-label="Chessboard">
       {squares.map((s, i) => {
-        const piece = game.get(s);
+        const piece = blank ? undefined : game.get(s);
         const marked = last?.from === s || last?.to === s;
         const target = targets.some((m) => m.to === s);
         return (
@@ -145,27 +149,69 @@ export function Board({
             {coords && i % 8 === 0 && <small className="rank">{s[1]}</small>}
             {coords && i >= 56 && <small className="file">{s[0]}</small>}
             {piece && <Piece {...piece} />}
+            {hint === s && (
+              <ArrowDown className={"pointer " + (i < 8 ? "below" : "")} />
+            )}
             {target && <i className={piece ? "capture" : "dot"} />}
           </button>
         );
       })}
+      {bad && last && (
+        <MoveArrow
+          from={squares.indexOf(last.from)}
+          to={squares.indexOf(last.to)}
+        />
+      )}
       {promo && !disabled && (
-        <div className="promotion">
-          {(["q", "r", "b", "n"] as const).map((t) => (
-            <button
-              key={t}
-              aria-label={"Promote to " + names[t]}
-              onClick={() => {
-                promote("");
-                play(promo + t);
-              }}
-            >
-              <Piece color={game.turn()} type={t} />
-            </button>
-          ))}
-          <button onClick={() => promote("")}>Cancel</button>
-        </div>
+        <Dialog label="Pawn promotion" close={() => promote("")}>
+          <h2>
+            <Crown />
+            Promote pawn
+          </h2>
+          <p>Choose a piece for {promo.slice(2)}.</p>
+          <div className="promotion">
+            {(["q", "r", "b", "n"] as const).map((t) => (
+              <button
+                key={t}
+                aria-label={"Promote to " + names[t]}
+                onClick={() => {
+                  promote("");
+                  play(promo + t);
+                }}
+              >
+                <Piece color={game.turn()} type={t} />
+                {names[t]}
+              </button>
+            ))}
+          </div>
+          <button className="cancel" onClick={() => promote("")}>
+            Cancel
+          </button>
+        </Dialog>
       )}
     </div>
+  );
+}
+
+function MoveArrow({ from, to }: { from: number; to: number }) {
+  const x = (from % 8) + 0.5,
+    y = Math.floor(from / 8) + 0.5;
+  const dx = (to % 8) - (from % 8),
+    dy = Math.floor(to / 8) - Math.floor(from / 8);
+  const length = Math.hypot(dx, dy) - 0.27;
+  return (
+    <svg aria-hidden className="moveArrow" viewBox="0 0 8 8">
+      <g
+        transform={`translate(${x} ${y}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
+      >
+        <path
+          d={`M0 0 H${length - 0.16}`}
+          stroke="currentColor"
+          strokeWidth=".11"
+          strokeLinecap="round"
+        />
+        <path d={`M${length} 0 l-.32 -.19 v.38 Z`} fill="currentColor" />
+      </g>
+    </svg>
   );
 }
