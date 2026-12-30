@@ -1,6 +1,49 @@
-import { Gem, ShoppingBag } from "lucide-react";
-import { boards, catalog, type Item } from "../lib/shop";
+import { Check, Gem, ShoppingBag } from "lucide-react";
+import {
+  boards,
+  pawnStyle,
+  pawns,
+  pieceSets,
+  pieceSource,
+  type Style,
+} from "../lib/shop";
 import type { Profile } from "../lib/game";
+
+const groups = [
+  { heading: "Piece sets", base: "Merida", items: pieceSets },
+  { heading: "Map pawns", base: "Pine", items: pawns },
+  { heading: "Boards", base: "Forest", items: boards },
+] as const;
+
+function Preview({ name, base }: { name: Style; base: string }) {
+  if (base === "Merida")
+    return (
+      <div className="piecePreview">
+        {(["r", "n", "q"] as const).map((type, i) => (
+          <img
+            key={type}
+            src={pieceSource(name, i === 1 ? "w" : "b", type)}
+            alt=""
+          />
+        ))}
+      </div>
+    );
+  if (base === "Pine") {
+    const { src, filter } = pawnStyle(name);
+    return <img className="pawnPreview" alt="" src={src} style={{ filter }} />;
+  }
+  const { light, dark } = boards[name as keyof typeof boards] ?? {
+    light: "#eeeed2",
+    dark: "#779656",
+  };
+  return (
+    <i
+      style={{
+        background: `conic-gradient(${light} 25%, ${dark} 0 50%, ${light} 0 75%, ${dark} 0) center/50% 50%`,
+      }}
+    />
+  );
+}
 
 export function Shop({
   s,
@@ -9,80 +52,93 @@ export function Shop({
 }: {
   s: Profile;
   theme: string;
-  choose: (name: Item | "Pine") => void;
+  choose: (name: Style) => void;
 }) {
   return (
     <>
-      <h2>
-        <ShoppingBag />
-        Style shop
-      </h2>
-      <p className="wallet" role="status">
-        <Gem size={18} />
-        {s.points} gems available
-      </p>
+      <div className="shopHeader">
+        <h2>
+          <ShoppingBag /> Style shop
+        </h2>
+        <p className="wallet" role="status">
+          <Gem size={18} />
+          {s.points} gems available
+        </p>
+        <div className="categories">
+          {groups.map(({ heading, base }) => (
+            <button
+              key={base}
+              data-sound="select"
+              onClick={() =>
+                document
+                  .getElementById(base)
+                  ?.scrollIntoView({ block: "start" })
+              }
+            >
+              {heading}
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="muted">
-        Buy once and equip instantly. Switch back to free boards in Settings.
+        Buy once and equip instantly. Earn gems with clean solves.
       </p>
-      {(["Board themes", "Map pawns"] as const).map((group) => (
-        <section className="shelf" key={group}>
-          <h3>{group}</h3>
-          {(Object.keys(catalog) as Item[])
-            .filter((name) => name in boards === (group === "Board themes"))
-            .map((name) => {
-              const item = catalog[name];
-              const owned = s.owned?.includes(name);
-              const active = (name in boards ? theme : s.pawn) === name;
-              return (
-                <div className="shopItem" key={name}>
-                  {"light" in item ? (
-                    <i
-                      style={{
-                        background: `conic-gradient(${item.light} 25%, ${item.dark} 0 50%, ${item.light} 0 75%, ${item.dark} 0) center/50% 50%`,
-                      }}
-                    />
-                  ) : (
-                    <img
-                      alt=""
-                      src="/map/pawn.webp"
-                      style={{ filter: item.filter }}
-                    />
-                  )}
-                  <b>{name}</b>
-                  <button
-                    disabled={active || (!owned && s.points < item.cost)}
-                    aria-label={
-                      active
-                        ? name + " equipped"
-                        : owned
-                          ? "Equip " + name
-                          : "Buy " + name + " for " + item.cost + " gems"
-                    }
-                    data-sound={owned ? "toggle" : "reward"}
-                    onClick={() => choose(name)}
-                  >
-                    {active ? (
-                      "Equipped"
-                    ) : owned ? (
-                      "Equip"
-                    ) : (
-                      <>
-                        {" "}
-                        <Gem size={15} />
-                        {item.cost}
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-        </section>
-      ))}
-      {s.pawn && (
-        <button className="cancel" onClick={() => choose("Pine")}>
-          Restore green pawn
-        </button>
-      )}
+      {groups.map(({ heading, base, items }) => {
+        const selected =
+          base === "Pine"
+            ? (s.pawn ?? base)
+            : base === "Merida"
+              ? (s.pieces ?? base)
+              : theme;
+        const shelf = { [base]: { cost: 0 }, ...items };
+        return (
+          <section className="shelf" key={base} id={base}>
+            <h3>{heading}</h3>
+            <div className="collection">
+              {(Object.entries(shelf) as [Style, { cost: number }][])
+                .sort((a, b) => a[1].cost - b[1].cost)
+                .map(([name, { cost }]) => {
+                  const active = selected === name;
+                  const owned = !cost || s.owned?.includes(name);
+                  return (
+                    <button
+                      key={name}
+                      className="shopItem"
+                      aria-pressed={active}
+                      disabled={active || (!owned && s.points < cost)}
+                      aria-label={
+                        active
+                          ? name + " equipped"
+                          : owned
+                            ? "Equip " + name
+                            : "Buy " + name + " for " + cost + " gems"
+                      }
+                      data-sound={owned ? "equip" : "reward"}
+                      onClick={() => choose(name)}
+                    >
+                      <Preview base={base} name={name} />
+                      <b>{name}</b>
+                      <span>
+                        {active ? (
+                          <>
+                            <Check size={15} /> Equipped
+                          </>
+                        ) : owned ? (
+                          "Equip"
+                        ) : (
+                          <>
+                            <Gem size={15} />
+                            {cost}
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

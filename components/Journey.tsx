@@ -20,6 +20,7 @@ import {
   ChartColumn,
   Gem,
 } from "lucide-react";
+import { Fireworks } from "./NewYear";
 import { sound } from "../lib/sound";
 import { gsap } from "gsap";
 import {
@@ -38,7 +39,26 @@ const end = stages * worlds.length - 1;
 const scrollPosition = (step: number) => (end - step) * stride;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const skyEffects = (
+  <>
+    <div className="rays" />
+    {Array.from({ length: 12 }, (_, i) => (
+      <i
+        className="spark"
+        key={i}
+        style={{
+          left: ((i * 37) % 99) + "%",
+          top: 20 + ((i * 43) % 76) + "%",
+          animationDelay: -i * 0.37 + "s",
+        }}
+      />
+    ))}
+  </>
+);
+
 export function Journey({
+  celebrate,
+  pawnSrc,
   pawnFilter,
   xp,
   gain,
@@ -49,6 +69,8 @@ export function Journey({
   next,
   stats,
 }: {
+  celebrate: boolean;
+  pawnSrc: string;
   pawnFilter?: string;
   xp: number;
   gain: number;
@@ -71,15 +93,20 @@ export function Journey({
   const viewport = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState(current);
   const position = useRef({ step: current });
-  const roll = useRef<gsap.core.Tween | null>(null);
+  const roll = useRef<ReturnType<typeof gsap.quickTo> | null>(null);
   const flight = useRef<gsap.core.Tween | null>(null);
   const [jump, setJump] = useState(1);
   const [selected, select] = useState<number>();
   useLayoutEffect(() => {
     const el = viewport.current!;
+    roll.current = gsap.quickTo(position.current, "step", {
+      duration: 0.16,
+      ease: "power2.out",
+      onUpdate: () => setCamera(position.current.step),
+    });
     el.scrollTop = scrollPosition(current);
     return () => {
-      roll.current?.kill();
+      roll.current?.tween.kill();
     };
   }, [current]);
   useLayoutEffect(() => {
@@ -91,6 +118,12 @@ export function Journey({
       delay: crossing ? 0.55 : 0.35,
       duration: crossing ? 1.25 : 0.95,
       ease: "sine.inOut",
+      onStart: () => {
+        sound("hop");
+      },
+      onComplete: () => {
+        sound(crossing ? "unlock" : "reward");
+      },
       onUpdate: () => setJump(motion.t),
     });
     flight.current = tween;
@@ -112,26 +145,19 @@ export function Journey({
     }
     select(undefined);
     if (step !== current && jump < 1) flight.current?.progress(1);
-    roll.current?.kill();
     if (reduced() || step === position.current.step) {
+      roll.current?.tween.pause();
       position.current.step = step;
       setCamera(step);
-      return;
+    } else {
+      roll.current?.(step, position.current.step);
     }
-    // Interpolate wheel notches and short flicks so a single large delta
-    // cannot skip all the frames showing both biomes.
-    roll.current = gsap.to(position.current, {
-      step,
-      duration: 0.24,
-      ease: "power1.out",
-      onUpdate: () => setCamera(position.current.step),
-    });
   }
   function travel(step: number) {
     const el = viewport.current!;
     if (Math.abs(step - camera) > 4) {
       // Distant map shortcuts should not spin through hundreds of stages.
-      roll.current?.kill();
+      roll.current?.tween.pause();
       position.current.step = step;
       setCamera(step);
       select(undefined);
@@ -153,6 +179,7 @@ export function Journey({
   const [name] = worlds[world];
   const { world: source, next: destination, blend } = scenery(view);
   function color(index: 1 | 2 | 4) {
+    if (!blend) return worlds[source][index];
     return `color-mix(in srgb, ${worlds[source][index]}, ${worlds[destination][index]} ${blend * 100}%)`;
   }
   const level = Math.round(view) % stages;
@@ -197,18 +224,8 @@ export function Journey({
           <section className="journey" aria-label={name + " map"}>
             <div className="landscape">
               <Globe view={view} />
-              <div className="rays" />
-              {Array.from({ length: 28 }, (_, i) => (
-                <i
-                  className="spark"
-                  key={i}
-                  style={{
-                    left: ((i * 37) % 99) + "%",
-                    top: 20 + ((i * 43) % 76) + "%",
-                    animationDelay: -i * 0.37 + "s",
-                  }}
-                />
-              ))}
+              {skyEffects}
+              {celebrate && <Fireworks map />}
               {Array.from({ length: 6 }, (_, n) => {
                 const step = first + n;
                 if (step > view + 3.75) return null;
@@ -277,6 +294,7 @@ export function Journey({
                 <div
                   className="walker"
                   style={{
+                    backgroundImage: `url(${pawnSrc})`,
                     filter: pawnFilter
                       ? pawnFilter + " drop-shadow(0 1cqw .4cqw #492d0959)"
                       : undefined,
@@ -370,7 +388,12 @@ export function Journey({
                 )}
                 <p>{reward}</p>
               </div>
-              <div className="mapXP">
+              <div
+                className="mapXP"
+                onAnimationStart={(e) => {
+                  if (e.animationName === "fillUp") sound("meter");
+                }}
+              >
                 <Star fill="currentColor" size={17} />
                 {xp} XP
                 <div className="track">
@@ -417,6 +440,7 @@ export function Journey({
                 </button>
                 <button
                   className="tool"
+                  data-sound="open"
                   aria-label="Statistics"
                   onClick={stats}
                 >

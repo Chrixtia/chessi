@@ -1,10 +1,13 @@
+import { pieceSource } from "../lib/shop";
 import { useState, useRef, useLayoutEffect } from "react";
 import { Chess, type Square } from "chess.js";
 import { sound } from "../lib/sound";
 import { Dialog } from "./Dialog";
-import { ArrowDown, Crown } from "lucide-react";
+import { Arrows, useAnnotations } from "./Arrows";
+import { Crown } from "lucide-react";
 import Piece from "./Piece";
 type Props = {
+  set?: string;
   game: Chess;
   finishing: boolean;
   landed: () => void;
@@ -34,6 +37,7 @@ function arrange(
   oldFlip: boolean,
   flip: boolean,
   done: () => void,
+  set?: string,
 ) {
   const remaining =
     from
@@ -101,7 +105,7 @@ function arrange(
     const [x, y] = point(piece.square, oldFlip);
     const ghost = new Image();
     ghost.alt = "";
-    ghost.src = `/merida/${piece.color}${piece.type.toUpperCase()}.svg`;
+    ghost.src = pieceSource(set, piece.color, piece.type);
     ghost.className = "departing";
     ghost.style.left = x * 12.5 + "%";
     ghost.style.top = y * 12.5 + "%";
@@ -133,6 +137,7 @@ function arrange(
 }
 
 export function Board({
+  set,
   game,
   finishing,
   landed,
@@ -144,6 +149,7 @@ export function Board({
   coords,
   play,
 }: Props) {
+  const annotations = useAnnotations();
   const [selected, select] = useState<Square>();
   const [promo, promote] = useState("");
   const drag = useRef<{
@@ -176,6 +182,7 @@ export function Board({
   // After setup, a position change is one move or the inverse of a miss.
   // Animating the destination image keeps the accessible board up to date.
   useLayoutEffect(() => {
+    if (previous.current?.game !== game) annotations.clear();
     // Passing can start a new position while a piece is selected.
     if (!history.length) select(undefined);
     const before = previous.current;
@@ -189,6 +196,7 @@ export function Board({
       return;
     }
     if (!before || !history.length || before.flip !== flip) {
+      if (before && !history.length && before.game !== game) sound("deal");
       return arrange(
         root,
         before?.game,
@@ -196,6 +204,7 @@ export function Board({
         before?.flip ?? flip,
         flip,
         landed,
+        set,
       );
     }
     const oldMoves = before.game.history({ verbose: true });
@@ -233,6 +242,8 @@ export function Board({
         (move.isKingsideCastle() ? "f" : "d") + rank,
       );
     }
+    animations[0].onfinish = () =>
+      sound(finishing && game.isCheckmate() ? "tip" : "land");
     if (finishing) {
       const mate = game.isCheckmate();
       const target = mate
@@ -309,7 +320,12 @@ export function Board({
     }
   }
   return (
-    <div ref={board} className="board" aria-label="Chessboard">
+    <div
+      {...annotations.events}
+      ref={board}
+      className="board"
+      aria-label="Chessboard"
+    >
       {squares.map((s, i) => {
         const piece = game.get(s);
         const marked = last?.from === s || last?.to === s;
@@ -395,20 +411,17 @@ export function Board({
           >
             {coords && i % 8 === 0 && <small className="rank">{s[1]}</small>}
             {coords && i >= 56 && <small className="file">{s[0]}</small>}
-            {piece && <Piece {...piece} />}
-            {hint.startsWith(s) && (
-              <ArrowDown className={"pointer " + (i < 8 ? "below" : "")} />
-            )}
+            {piece && <Piece set={set} {...piece} />}
             {target && <i className={piece ? "capture" : "dot"} />}
           </button>
         );
       })}
-      {bad && last && (
-        <MoveArrow
-          from={squares.indexOf(last.from)}
-          to={squares.indexOf(last.to)}
-        />
-      )}
+      <Arrows
+        squares={squares}
+        marks={annotations.marks}
+        hint={hint}
+        error={bad ? last : undefined}
+      />
       {promo && !disabled && (
         <Dialog label="Pawn promotion" close={() => promote("")}>
           <h2>
@@ -426,39 +439,20 @@ export function Board({
                   play(promo + t);
                 }}
               >
-                <Piece color={game.turn()} type={t} />
+                <Piece set={set} color={game.turn()} type={t} />
                 {names[t]}
               </button>
             ))}
           </div>
-          <button className="cancel" onClick={() => promote("")}>
+          <button
+            data-sound="close"
+            className="cancel"
+            onClick={() => promote("")}
+          >
             Cancel
           </button>
         </Dialog>
       )}
     </div>
-  );
-}
-
-function MoveArrow({ from, to }: { from: number; to: number }) {
-  const x = (from % 8) + 0.5,
-    y = Math.floor(from / 8) + 0.5;
-  const dx = (to % 8) - (from % 8),
-    dy = Math.floor(to / 8) - Math.floor(from / 8);
-  const length = Math.hypot(dx, dy) - 0.27;
-  return (
-    <svg aria-hidden className="moveArrow" viewBox="0 0 8 8">
-      <g
-        transform={`translate(${x} ${y}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
-      >
-        <path
-          d={`M0 0 H${length - 0.16}`}
-          stroke="currentColor"
-          strokeWidth=".11"
-          strokeLinecap="round"
-        />
-        <path d={`M${length} 0 l-.32 -.19 v.38 Z`} fill="currentColor" />
-      </g>
-    </svg>
   );
 }

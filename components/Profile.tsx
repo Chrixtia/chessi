@@ -1,3 +1,4 @@
+import { RatingChart } from "./RatingChart";
 import {
   Trophy,
   Gem,
@@ -77,6 +78,7 @@ export function Stats({ s }: { s: Profile }) {
       </h2>
       <Scores s={s} />
       <Level s={s} />
+      <RatingChart s={s} />
       <div className="summary">
         <p>
           Solved <b>{s.solved}</b>

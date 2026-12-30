@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { stages, worlds } from "../lib/trail";
 
 // Orthographic projection in percentages of the landscape. Each point
@@ -50,8 +50,9 @@ function paint(
   // Trace the curved edges of a latitude band, including the partial row
   // disappearing behind the crest. A solid base avoids subpixel seams.
   function edge(left: number, right: number, a: number) {
-    for (let i = 0; i <= 32; i++) {
-      const x = left + ((right - left) * i) / 32;
+    const segments = Math.ceil(Math.abs(right - left) / 3);
+    for (let i = 0; i <= segments; i++) {
+      const x = left + ((right - left) * i) / segments;
       ctx.lineTo(50 + x, surface(x, a));
     }
   }
@@ -77,14 +78,16 @@ function paint(
     }
     ctx.fillStyle = dark;
     const top = Math.min(horizon, angle(row + 0.5, view));
+    ctx.beginPath();
     for (let col = -3; col <= 3; col++) {
       if ((col + row) % 2) continue;
       const left = col * 16 - 8;
-      ctx.beginPath();
+      ctx.moveTo(50 + left, surface(left, top));
       edge(left, left + 16, top);
       edge(left + 16, left, bottom);
-      ctx.fill();
+      ctx.closePath();
     }
+    ctx.fill();
   }
   const shade = ctx.createRadialGradient(56, 36, 3, 54, 42, 61);
   shade.addColorStop(0, "#ffffbe55");
@@ -138,15 +141,55 @@ function paint(
   }
 }
 
-export function Globe({ view }: { view: number }) {
+export const Globe = memo(function Globe({ view }: { view: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const atlases = useRef(new Map<number, HTMLImageElement>());
   const world = worldAt(Math.round(view));
+  // Coalesce image loads. A fast pan uses a smaller buffer until it settles.
+  const latest = useRef(view);
+  const sizes = useRef({ rest: 900, moving: 540 });
+  const frame = useRef(0);
+  const settle = useRef<number | undefined>(undefined);
   function draw() {
-    const ctx = canvas.current?.getContext("2d");
-    if (ctx) paint(ctx, atlases.current, view);
+    cancelAnimationFrame(frame.current);
+    const el = canvas.current;
+    if (!el) return;
+    const size =
+      sizes.current[settle.current === undefined ? "rest" : "moving"];
+    if (el.width !== size) el.width = el.height = size;
+    const ctx = el.getContext("2d");
+    if (ctx) paint(ctx, atlases.current, latest.current);
   }
-  useLayoutEffect(draw, [view]);
+  function schedule() {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(draw);
+  }
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      const rest = Math.min(900, Math.ceil(width * devicePixelRatio));
+      if (!rest) return;
+      sizes.current = { rest, moving: Math.min(rest, 540, Math.ceil(width)) };
+      schedule();
+    });
+    observer.observe(canvas.current!);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame.current);
+      clearTimeout(settle.current);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (latest.current !== view) {
+      latest.current = view;
+      clearTimeout(settle.current);
+      settle.current = window.setTimeout(() => {
+        settle.current = undefined;
+        draw();
+      }, 130);
+    }
+    draw();
+  }, [view]);
   return (
     <>
       {[-1, 0, 1].map((delta) => {
@@ -162,11 +205,12 @@ export function Globe({ view }: { view: number }) {
             }}
             alt=""
             src={"/map/world-" + String(index + 1).padStart(2, "0") + ".webp"}
-            onLoad={draw}
+            decoding="async"
+            onLoad={schedule}
           />
         );
       })}
       <canvas aria-hidden ref={canvas} width={900} height={900} />
     </>
   );
-}
+});

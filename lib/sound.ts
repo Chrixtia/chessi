@@ -1,6 +1,17 @@
 // Each effect is a short pitch sweep with a soft attack and a decaying tail.
 // Frequencies in Hz, duration in seconds. No samples or network requests.
 const cues = {
+  draw: [740, 410, 0.085],
+  equip: [680, 1200, 0.115],
+  deal: [160, 390, 0.22],
+  land: [180, 76, 0.075],
+  tip: [156, 42, 0.2],
+  verdict: [430, 290, 0.1],
+  hop: [340, 810, 0.21],
+  unlock: [510, 1720, 0.33],
+  sparkle: [1700, 650, 0.22],
+  open: [410, 690, 0.095],
+  meter: [410, 850, 0.14],
   tap: [670, 450, 0.045],
   close: [480, 260, 0.065],
   toggle: [480, 780, 0.06],
@@ -48,13 +59,32 @@ export function sound(cue: Cue) {
     tone.frequency.exponentialRampToValueAtTime(to, now + duration);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(
-      cue === "step" ? 0.025 : 0.075,
+      ["step", "land", "meter", "sparkle"].includes(cue) ? 0.025 : 0.075,
       now + 0.004,
     );
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     tone.connect(gain).connect(audio.destination);
     tone.start(now);
     tone.stop(now + duration);
+    // Add a percussive transient to landings and a longer fizz to fireworks.
+    if (["land", "capture", "tip", "sparkle", "deal"].includes(cue)) {
+      const seconds = cue === "sparkle" ? 0.32 : cue === "deal" ? 0.14 : 0.038;
+      const buffer = audio.createBuffer(
+        1,
+        Math.ceil(seconds * audio.sampleRate),
+        audio.sampleRate,
+      );
+      const samples = buffer.getChannelData(0);
+      let filtered = 0;
+      for (let i = 0; i < samples.length; i++) {
+        filtered = 0.72 * filtered + 0.28 * (Math.random() * 2 - 1);
+        samples[i] = filtered * 0.16 * (1 - i / samples.length) ** 3;
+      }
+      const noise = audio.createBufferSource();
+      noise.buffer = buffer;
+      noise.connect(audio.destination);
+      noise.start(now);
+    }
   } catch {
     // Browsers may disallow audio. The interaction must still complete.
   }

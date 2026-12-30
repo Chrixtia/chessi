@@ -76,3 +76,46 @@ test("unavailable audio never blocks a move or a result", async ({ page }) => {
       .click({ timeout: 7000 });
   await expect(page.getByRole("button", { name: "Next puzzle" })).toBeEnabled();
 });
+
+test("board impacts and map animations generate their own local effects", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Reading frequency.value inside start() returns the oscillator's 440 Hz
+    // default until the next audio quantum. Inspect the scheduled value.
+    const scheduled = new WeakMap<AudioParam, number>();
+    const set = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (value, when) {
+      scheduled.set(this, value);
+      return set.call(this, value, when);
+    };
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      start.call(this, when);
+      document.documentElement.dataset.cues =
+        (document.documentElement.dataset.cues ?? "") +
+        scheduled.get(this.frequency) +
+        ",";
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  for (const square of ["f3", "f7", "f7", "d7"])
+    await page
+      .locator('[data-square="' + square + '"]')
+      .click({ timeout: 10000 });
+  await expect(page.getByRole("button", { name: "Next puzzle" })).toBeEnabled();
+  const sounds = () =>
+    page.evaluate(
+      () => document.documentElement.dataset.cues?.split(",").map(Number) ?? [],
+    );
+  await expect
+    .poll(sounds)
+    .toEqual(expect.arrayContaining([160, 180, 156, 340, 410, 950]));
+
+  await page.getByRole("button", { name: "Next puzzle" }).click();
+  await expect(
+    page.getByRole("button", { name: "Hint", exact: true }),
+  ).toBeEnabled();
+  expect((await sounds()).filter((hz) => hz === 160)).toHaveLength(2);
+});

@@ -38,6 +38,7 @@ export type Profile = typeof base & {
   };
   owned?: string[];
   pawn?: string;
+  pieces?: string;
   engineChecks?: number;
   closeMoves?: number;
   evaluation?: string;

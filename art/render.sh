@@ -7,5 +7,8 @@ SAMPLES=16 SIZE=900 ATLAS=1 blender -b -t 4 --python-exit-code 1 -P art/worlds.p
 for file in art/world-*.png; do
  convert "$file" -quality 92 "public/map/$(basename "$file" .png).webp"
 done
-SAMPLES=24 SCALE=200 blender -b -t 4 --python-exit-code 1 -P art/pawn.py
+COLLECTIBLES=1 SAMPLES=24 SCALE=200 blender -b -t 4 --python-exit-code 1 -P art/pawn.py
 convert art/sheet.png -crop 180x200+1754+990 +repage -quality 96 public/map/pawn.webp
+for name in monarch orbit fox panda bear; do
+ convert "art/$name.png" -quality 96 "public/map/$name.webp"
+done
