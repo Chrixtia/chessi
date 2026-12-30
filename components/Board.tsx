@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { Chess, type Square } from "chess.js";
+import { sound } from "../lib/sound";
 import { Dialog } from "./Dialog";
 import { ArrowDown, Crown } from "lucide-react";
 import Piece from "./Piece";
@@ -149,6 +150,7 @@ export function Board({
     x: number;
     y: number;
     s: Square;
+    dragging?: boolean;
     el: HTMLElement;
     image: HTMLImageElement | null;
   } | null>(null);
@@ -287,18 +289,24 @@ export function Board({
   const targets = selected
     ? game.moves({ square: selected, verbose: true })
     : [];
+  function askPromotion(uci: string) {
+    sound("promote");
+    promote(uci);
+  }
   function choose(s: Square) {
     if (disabled || promo) return;
     const move = targets.find((m) => m.to === s);
     if (move) {
       const uci = move.from + move.to;
-      if (move.promotion) promote(uci);
+      if (move.promotion) askPromotion(uci);
       else play(uci);
       select(undefined);
-    } else
-      select(
-        game.get(s)?.color === game.turn() && selected !== s ? s : undefined,
-      );
+    } else {
+      const next =
+        game.get(s)?.color === game.turn() && selected !== s ? s : undefined;
+      sound(next ? "select" : "tap");
+      select(next);
+    }
   }
   return (
     <div ref={board} className="board" aria-label="Chessboard">
@@ -348,7 +356,11 @@ export function Board({
                 y = e.clientY - d.y;
               const image = d.image;
               if (image && Math.hypot(x, y) > 5) {
-                select(s);
+                if (!d.dragging) {
+                  sound("select");
+                  d.dragging = true;
+                  select(s);
+                }
                 d.el.style.zIndex = "4";
                 image.style.transform = "translate(" + x + "px," + y + "px)";
               }
@@ -364,7 +376,7 @@ export function Board({
               const to = document
                 .elementFromPoint(e.clientX, e.clientY)
                 ?.closest("button")?.dataset.square as Square | undefined;
-              if (!to) return;
+              if (!to) return sound("close");
               if (to === s) choose(s);
               else if (piece?.color === game.turn()) {
                 const m = game
@@ -372,12 +384,12 @@ export function Board({
                   .find((m) => m.to === to);
                 if (m) {
                   select(undefined);
-                  if (m.promotion) promote(s + to);
+                  if (m.promotion) askPromotion(s + to);
                   else {
                     drop.current = { x: e.clientX - x, y: e.clientY - y };
                     play(s + to);
                   }
-                }
+                } else sound("close");
               }
             }}
           >

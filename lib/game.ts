@@ -26,6 +26,7 @@ const base = {
   penalty: 0,
 };
 export type Profile = typeof base & {
+  estimate?: number;
   deviation?: number;
   attempt?: {
     practice?: boolean;
@@ -58,7 +59,7 @@ export function match(player: Profile) {
   const probe =
     player.history.length < placementSize &&
     player.streak === player.history.length;
-  const target = player.rating + (probe ? 350 : 0);
+  const target = (player.estimate ?? player.rating) + (probe ? 350 : 0);
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
@@ -82,17 +83,28 @@ const minRating = 100;
 const minDeviation = 75;
 const maxDeviation = 350;
 
-// Glicko, one observation per period. The offline pack has fixed puzzle
-// ratings, so opponent RD = 0 and g(RD) = 1. See README for tuning choices.
 function rate(s: Profile, p: Puzzle, score: 0 | 1) {
-  const expected = expectedScore(s.rating, p.rating);
-  // Established saves predate RD. Keep their rating and use small updates.
-  const prior = s.deviation ?? (s.history.length ? minDeviation : maxDeviation);
+  const player = s.estimate ?? s.rating;
+  // Price the upset identically for either side by taking the loser's
+  // pre-game win probability. A 50/50 result moves either way by five.
+  const upset = score
+    ? expectedScore(p.rating, player)
+    : expectedScore(player, p.rating);
+  const step = 2 + Math.round(5 * upset);
+  const rating = Math.max(minRating, s.rating + (score ? step : -step));
+  if (s.history.length >= placementSize) return { rating };
+
+  // Glicko runs separately for the five placement puzzles. Its estimate
+  // guides matchmaking and sets the starting rating only after puzzle five.
+  const expected = expectedScore(player, p.rating);
+  const prior = s.deviation ?? maxDeviation;
   const variance = 1 / (1 / prior ** 2 + q ** 2 * expected * (1 - expected));
   const deviation = Math.max(minDeviation, Math.sqrt(variance));
-  const change = q * variance * (score - expected);
-  const delta = (score ? 1 : -1) * Math.max(1, Math.round(Math.abs(change)));
-  return { rating: Math.max(minRating, s.rating + delta), deviation };
+  const estimate = Math.max(
+    minRating,
+    player + Math.round(q * variance * (score - expected)),
+  );
+  return { rating, estimate, deviation };
 }
 
 // Only the solver's turns run the clock. Persist the running timestamp so
@@ -169,9 +181,12 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
   const seconds = Math.ceil((attempt?.elapsed ?? 0) / 1000);
   const par = 15 * (p.moves.length / 2);
   const speed = Math.max(0.6, Math.sqrt(par / Math.max(par, seconds)));
-  const expected = expectedScore(s.rating, p.rating);
+  const expected = expectedScore(s.estimate ?? s.rating, p.rating);
   const factor = clean ? (Math.round((1.5 - expected) * 20) / 20) * speed : 0;
-  const points = Math.round((20 + Math.min(s.streak, 10)) * factor);
+  const baseGems = 4 + Math.min(s.streak, 10) / 10;
+  const points = clean
+    ? Math.min(5, Math.max(3, Math.round(baseGems * factor)))
+    : 0;
   const xp = Math.round(25 * factor);
   const result: Result = {
     id: p.id,
@@ -185,9 +200,13 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
     xp,
     delta: update ? update.rating - s.rating : s.penalty,
   };
+  const rated = { ...player, ...update };
+  if (s.history.length + 1 === placementSize && rated.estimate !== undefined) {
+    rated.rating = rated.estimate;
+    delete rated.estimate;
+  }
   return {
-    ...player,
-    ...update,
+    ...rated,
     points: s.points + points,
     xp: s.xp + xp,
     solved: s.solved + Number(clean),
@@ -223,6 +242,12 @@ export function loadProfile(raw: string | null): Profile {
         p.deviation > maxDeviation
       )
         delete p.deviation;
+      if (
+        p.history.length >= placementSize ||
+        !Number.isSafeInteger(p.estimate) ||
+        p.estimate < minRating
+      )
+        delete p.estimate;
       if (!Array.isArray(p.owned)) delete p.owned;
       // Older saves deferred the first loss until the puzzle was finished.
       if (p.assisted && !p.attempt) {

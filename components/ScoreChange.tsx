@@ -19,7 +19,7 @@ export function Rewards({ points, xp }: Pick<Result, "points" | "xp">) {
   return (
     <span className="rewards">
       <span>
-        <Gem size={15} aria-hidden="true" />+{points} points
+        <Gem size={15} aria-hidden="true" />+{points} gems
       </span>
       <span>
         <Zap size={15} aria-hidden="true" />+{xp} XP

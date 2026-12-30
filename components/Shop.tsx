@@ -19,7 +19,7 @@ export function Shop({
       </h2>
       <p className="wallet" role="status">
         <Gem size={18} />
-        {s.points} points available
+        {s.points} gems available
       </p>
       <p className="muted">
         Buy once and equip instantly. Switch back to free boards in Settings.
@@ -56,8 +56,9 @@ export function Shop({
                         ? name + " equipped"
                         : owned
                           ? "Equip " + name
-                          : "Buy " + name + " for " + item.cost + " points"
+                          : "Buy " + name + " for " + item.cost + " gems"
                     }
+                    data-sound={owned ? "toggle" : "reward"}
                     onClick={() => choose(name)}
                   >
                     {active ? (

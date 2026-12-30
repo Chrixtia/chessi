@@ -29,11 +29,11 @@ test("first puzzle and clean rewards", () => {
   const win = finish(initial, p);
   assert.deepEqual(
     [win.rating, win.points, win.xp, win.streak, win.solved],
-    [1170, 20, 25, 1, 1],
+    [1004, 4, 25, 1, 1],
   );
   const next = match(win);
   assert.notEqual(next.id, p.id);
-  assert.ok(Math.abs(next.rating - (win.rating + 350)) < 10);
+  assert.ok(Math.abs(next.rating - (win.estimate! + 350)) < 10);
   assert.deepEqual(loadProfile(JSON.stringify(win)), win);
 });
 test("five adaptive placements update difficulty and uncertainty across reloads", () => {
@@ -47,9 +47,11 @@ test("five adaptive placements update difficulty and uncertainty across reloads"
       assert.ok(!seen.has(puzzle.id));
       seen.add(puzzle.id);
       const rated = finish(win ? player : assist(player, puzzle), puzzle);
-      assert.ok(
-        win ? rated.rating > player.rating : rated.rating < player.rating,
-      );
+      const delta = rated.history.at(-1)!.delta;
+      assert.ok(win ? delta >= 2 && delta <= 7 : delta >= -7 && delta <= -2);
+      if (i < placementSize - 1)
+        assert.equal(rated.rating, player.rating + delta);
+      else assert.equal(rated.estimate, undefined);
       assert.ok(rated.deviation! < rd);
       rd = rated.deviation!;
       player = loadProfile(JSON.stringify(rated));
@@ -62,7 +64,7 @@ test("five adaptive placements update difficulty and uncertainty across reloads"
 
 test("one loss survives mistakes, hints and reloads with no solve or rewards", () => {
   const miss = assist({ ...initial, streak: 3 }, p);
-  assert.equal(miss.rating, 819);
+  assert.equal(miss.rating, 995);
   assert.equal(miss.streak, 0);
   const again = assist(loadProfile(JSON.stringify(miss)), p);
   assert.equal(match(again).id, p.id);
@@ -72,7 +74,7 @@ test("one loss survives mistakes, hints and reloads with no solve or rewards", (
   assert.deepEqual([end.points, end.xp, end.solved, end.streak], [0, 0, 0, 0]);
   assert.equal(end.history[0].outcome, "failed");
   assert.equal(end.history[0].mistakes, 2);
-  assert.equal(end.history[0].delta, -181);
+  assert.equal(end.history[0].delta, -5);
   assert.equal(loadProfile("{").rating, 1000);
 });
 
@@ -129,7 +131,7 @@ test("shop charges only once and never spends Elo or XP", () => {
   assert.equal(purchase(initial, "Aurora"), initial);
   const win = finish({ ...initial, points: 180 }, p);
   const bought = purchase(win, "Aurora");
-  assert.equal(bought.points, 100);
+  assert.equal(bought.points, 84);
   assert.equal(bought.rating, win.rating);
   assert.equal(bought.xp, win.xp);
   const another = finish(loadProfile(JSON.stringify(bought)), match(bought));
@@ -195,10 +197,10 @@ test("level costs grow across worlds and cap after the first lap", () => {
 
 test("lower awards preserve the streak cap, XP and earlier points", () => {
   const win = finish({ ...initial, points: 130, streak: 6 }, p);
-  assert.equal(win.history[0].points, 26);
-  assert.equal(win.points, 156);
+  assert.equal(win.history[0].points, 5);
+  assert.equal(win.points, 135);
   assert.equal(win.xp, 25);
-  assert.equal(finish({ ...initial, streak: 50 }, p).points, 30);
+  assert.equal(finish({ ...initial, streak: 50 }, p).points, 5);
   assert.equal(finish(assist(initial, p), p).points, 0);
 });
 
@@ -247,10 +249,10 @@ test("a pass advances even when the puzzle pool resets", () => {
   assert.notEqual(match(passPuzzle(last, p, 1000)).id, p.id);
 });
 
-test("rating updates settle at 15 per even match and never go below the floor", () => {
+test("rating updates use 5 per even match and never go below the floor", () => {
   const veteran = { ...initial, rating: p.rating, deviation: 75 };
-  assert.equal(finish(veteran, p).history[0].delta, 15);
-  assert.equal(finish(assist(veteran, p), p).history[0].delta, -15);
+  assert.equal(finish(veteran, p).history[0].delta, 5);
+  assert.equal(finish(assist(veteran, p), p).history[0].delta, -5);
   assert.equal(assist({ ...veteran, rating: 100 }, p).rating, 100);
 });
 
@@ -294,4 +296,34 @@ test("a loss cannot raise a legacy rating below the new floor", () => {
   const lost = finish(assist(old, p), p);
   assert.ok(lost.rating <= old.rating);
   assert.equal(lost.history[0].delta, 0);
+});
+
+test("Elo is symmetric and bounded for every rating gap and gems stay in range", () => {
+  const history = Array(placementSize).fill(finish(initial, p).history[0]);
+  const player = { ...initial, rating: 1600, history, deviation: 350 };
+  const changes = new Set<number>();
+  const awards = new Set<number>();
+  for (let gap = -1400; gap <= 1400; gap += 10) {
+    const puzzle = { ...p, rating: 1600 + gap };
+    const opposite = { ...p, rating: 1600 - gap };
+    const win = finish(player, puzzle);
+    const loss = assist(player, opposite);
+    const delta = win.rating - player.rating;
+    changes.add(delta);
+    assert.equal(player.rating - loss.rating, delta);
+    assert.equal(finish(loss, opposite).history.at(-1)!.delta, -delta);
+    assert.equal(assist(loss, opposite, true).rating, loss.rating);
+    for (const streak of [0, 5, 100]) {
+      for (const elapsed of [0, 300000]) {
+        const result = finish(
+          { ...player, streak, attempt: { id: p.id, elapsed, mistakes: 0 } },
+          puzzle,
+        );
+        awards.add(result.points);
+        assert.equal(result.rating, win.rating);
+      }
+    }
+  }
+  assert.deepEqual([...changes], [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual([...awards].sort(), [3, 4, 5]);
 });
