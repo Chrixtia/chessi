@@ -26,6 +26,10 @@ for (const day of [1, 7, 8]) {
         await page.goto("/", { waitUntil: "commit" });
         const launch = page.getByRole("status", { name: "Loading Chessi" });
         await expect(launch).toBeVisible();
+        await expect(launch).not.toHaveCSS(
+          "background-image",
+          /radial-gradient/,
+        );
         await expect(page.locator("main")).toHaveAttribute("inert", "");
         await expect(
           page.getByRole("button", { name: "Start", exact: true }),
@@ -34,16 +38,9 @@ for (const day of [1, 7, 8]) {
           visible: festive,
         });
         if (festive) await expect(launch).toHaveAttribute("data-year", "2027");
-        const knight = launch.locator(".launchKnight");
-        await expect(knight).toHaveCSS(
-          "background-image",
-          festive ? /gold\.webp/ : /green\.webp/,
-        );
-        await knight.evaluate(async (el) => {
-          const image = new Image();
-          image.src = getComputedStyle(el).backgroundImage.split('"')[1];
-          await image.decode();
-        });
+        await expect(launch.locator("strong")).toHaveText("Chessi");
+        await expect(launch.locator(".launchKnight")).toHaveCount(0);
+        await expect(launch.locator(".launchMeter")).toBeVisible();
         if (day === 1)
           expect(
             await launch.evaluate(
@@ -76,9 +73,7 @@ for (const day of [1, 7, 8]) {
   );
 }
 
-test("delayed equipped art holds the splash briefly and cannot trap the player", async ({
-  page,
-}) => {
+test("delayed equipped art cannot trap the player", async ({ page }) => {
   await page.addInitScript(
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, owned: ["Jade"], pieces: "Jade" },
@@ -96,8 +91,6 @@ test("delayed equipped art holds the splash briefly and cannot trap the player",
     await expect(
       page.locator('.board img[src="/pieces/jade/wK.webp"]'),
     ).toHaveCount(1);
-    await page.waitForTimeout(850);
-    await expect(page.locator(".launch")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Start", exact: true }),
     ).toBeEnabled({ timeout: 5500 });
@@ -108,4 +101,68 @@ test("delayed equipped art holds the splash briefly and cannot trap the player",
     .locator('.board img[src="/pieces/jade/wK.webp"]')
     .evaluate((el) => (el as HTMLImageElement).decode());
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
+});
+
+test("the splash fills for 2.5 seconds before the pieces land", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector(".launch[data-revealing]")) return;
+      performance.mark("reveal", {
+        detail: document
+          .querySelector(".board")!
+          .getAnimations({ subtree: true })
+          .filter((anim) => !(anim instanceof CSSTransition))
+          .map((anim) =>
+            anim instanceof CSSAnimation ? anim.animationName : "other",
+          ),
+      });
+      observer.disconnect();
+    });
+    observer.observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-revealing"],
+    });
+  });
+  // A delayed app bundle must not extend the 2.5-second splash.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  try {
+    await expect(page.locator(".launchMeter span")).toHaveCSS(
+      "animation-duration",
+      "2.5s",
+    );
+    await expect(page.locator(".launch")).toHaveAttribute(
+      "data-revealing",
+      "true",
+    );
+    await expect(page.locator("main")).toHaveAttribute("inert", "");
+    expect(
+      await page.evaluate(
+        () =>
+          (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
+      ),
+    ).toEqual(Array(32).fill("launch-land"));
+    const duration = await page.evaluate(
+      () => performance.measure("intro", "chessi-launch", "reveal").duration,
+    );
+    expect(duration).toBeGreaterThanOrEqual(2498);
+    expect(duration).toBeLessThan(3000);
+  } finally {
+    release();
+  }
+  const piece = page.locator(".square .piece").first();
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeEnabled();
+  await expect(piece).toHaveCSS("animation-name", "none");
 });

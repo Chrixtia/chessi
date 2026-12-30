@@ -5,10 +5,14 @@ import "./loading.css";
 
 // Static exports have no request-time local clock. Choose the first paint
 // before the app bundle arrives. useNewYear takes over after hydration.
+const loadMs = 2500;
 const firstPaint = `{
+  const splash = document.currentScript.parentElement;
+  performance.mark("chessi-launch");
+  setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
   const today = new Date();
   if (today.getMonth() === 0 && today.getDate() <= ${newYearDays}) {
-    document.currentScript.parentElement.dataset.year = today.getFullYear();
+    splash.dataset.year = today.getFullYear();
   }
 }`;
 
@@ -16,40 +20,17 @@ export function useLoadingScreen(restored: boolean) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!restored) return;
-    let active = true;
-    const finish = () => {
-      if (!active) return;
-      active = false;
-      clearTimeout(timeout);
-      setLoading(false);
-    };
-    // Decode one copy per piece in the restored set. Stockfish stays lazy.
-    const pieces = new Map(
-      Array.from(
-        document.querySelectorAll<HTMLImageElement>(".board img.piece"),
-        (img) => [img.src, img] as const,
-      ),
+    // The exported splash starts the animation independently of hydration.
+    // Enable play once both the entrance and settings restoration are done.
+    const start =
+      performance.getEntriesByName("chessi-launch")[0]?.startTime ?? 0;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const end = start + loadMs + (reduced ? 0 : 760);
+    const timer = window.setTimeout(
+      () => setLoading(false),
+      Math.max(0, end - performance.now()),
     );
-    const minimum = matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? 0
-      : 720;
-    const timeout = window.setTimeout(finish, 3200);
-    let delay: number;
-    Promise.allSettled([
-      ...Array.from(pieces.values(), (img) => img.decode()),
-      document.fonts.ready,
-    ]).then(() => {
-      if (active)
-        delay = window.setTimeout(
-          finish,
-          Math.max(0, minimum - performance.now()),
-        );
-    });
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-      clearTimeout(delay);
-    };
+    return () => clearTimeout(timer);
   }, [restored]);
   return loading;
 }
@@ -58,6 +39,7 @@ export function LoadingScreen({ year }: { year: number | null }) {
   return (
     <div
       className="launch"
+      style={{ "--load-time": loadMs + "ms" } as React.CSSProperties}
       data-year={year ?? undefined}
       suppressHydrationWarning
       role="status"
@@ -66,16 +48,10 @@ export function LoadingScreen({ year }: { year: number | null }) {
       <script dangerouslySetInnerHTML={{ __html: firstPaint }} />
       <div className="launchFloor" aria-hidden="true" />
       <div className="launchCenter">
-        <div className="launchArt" aria-hidden="true">
-          <div className="launchBursts">
-            <Firework />
-            <Firework />
-            <Firework />
-          </div>
-          {Array.from({ length: 12 }, (_, i) => (
-            <i key={i} style={{ "--i": i } as React.CSSProperties} />
-          ))}
-          <div className="launchKnight" />
+        <div className="launchBursts" aria-hidden="true">
+          <Firework />
+          <Firework />
+          <Firework />
         </div>
         <strong>Chessi</strong>
         <div className="launchGreeting">Happy New Year!</div>

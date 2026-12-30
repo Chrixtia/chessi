@@ -32,7 +32,7 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   );
   await page.reload();
   await button("Shop").click();
-  await expect(page.locator(".shopItem")).toHaveCount(22);
+  await expect(page.locator(".shopItem")).toHaveCount(24);
   await page
     .locator(".shopItem img")
     .evaluateAll((images) =>
@@ -45,15 +45,16 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   await button("Buy Fox for 40 gems").click();
   await button("Boards").click();
   await capture("32-boards");
-  await button("Buy Lagoon for 20 gems").click();
-  await expect(page.getByRole("status")).toHaveText("230 gems available");
+  await button("Equip Lagoon").click();
+  await expect(page.getByRole("status")).toHaveText("250 gems available");
   await page.reload();
   await expect(page.locator('.board img[src^="/pieces/regal/"]')).toHaveCount(
     32,
   );
-  await expect(page.locator(".board .light").first()).toHaveCSS(
-    "background-color",
-    "rgb(220, 255, 239)",
+  await expect(button("Start")).toBeEnabled();
+  await expect(page.locator(".boardSurface")).toHaveAttribute(
+    "src",
+    "/boards/lagoon.webp",
   );
   await capture("33-regal");
   await button("Explore maps").click();
@@ -66,7 +67,7 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   await button("Shop").click();
   await button("Equip Merida").click();
   await button("Equip Regal").click();
-  await expect(page.getByRole("status")).toHaveText("230 gems available");
+  await expect(page.getByRole("status")).toHaveText("250 gems available");
   await button("Close").click();
   await button("Start").click();
   await expect(button("Hint")).toBeEnabled();
@@ -253,4 +254,50 @@ test("shop header stays aligned and visible while browsing on narrow phones", as
   }
   await button("Close").click();
   await expect(page.locator("dialog")).toHaveCount(0);
+});
+
+test("every board is playable with zero gems in the shop and settings", async ({
+  page,
+}) => {
+  const { button } = controls(page);
+  await page.goto("/");
+  await button("Shop").click();
+  await button("Boards").click();
+  await expect(page.locator(".boardPreview")).toHaveCount(11);
+  await expect(page.locator("#Pine")).not.toBeInViewport();
+  await expect(page.locator("#Forest button:enabled")).toHaveCount(10);
+  await button("Equip Eclipse").click();
+  await expect(page.getByRole("status")).toHaveText("0 gems available");
+  await button("Close").click();
+  await button("Settings").click();
+  const picker = page.getByLabel("Board theme");
+  await expect(picker).toHaveValue("Eclipse");
+  const options = await picker.locator("option").allTextContents();
+  expect(options).toHaveLength(11);
+  for (const name of options) {
+    await picker.selectOption(name);
+    const board = page.locator(".boardSurface");
+    await expect(board).toHaveAttribute(
+      "src",
+      "/boards/" + name.toLowerCase() + ".webp",
+    );
+    await board.evaluate((img: HTMLImageElement) => img.decode());
+  }
+  await button("Close").click();
+  const frame = (await page.locator(".boardSurface").boundingBox())!;
+  const tile = (await page.locator('[data-square="h1"]').boundingBox())!;
+  expect(tile.width).toBeCloseTo(frame.width / 8.64, 1);
+  expect(frame.x + frame.width - tile.x - tile.width).toBeCloseTo(
+    tile.width * 0.32,
+    1,
+  );
+  expect(frame.y + frame.height - tile.y - tile.height).toBeCloseTo(
+    tile.height * 0.32,
+    1,
+  );
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("chessi.v1")!),
+  );
+  expect(saved.points).toBe(0);
+  expect(saved.owned ?? []).toEqual([]);
 });
