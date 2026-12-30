@@ -43,9 +43,14 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   if (capture) await page.clock.install({ time: now });
   await page.goto("/");
   await expect(button("Start")).toBeEnabled();
-  await expect(page.locator(".board img,.marked")).toHaveCount(0);
+  await expect(page.locator(".board img.piece")).toHaveCount(32);
+  await expect(square("e1")).toHaveAttribute("aria-label", "e1 white king");
+  await expect(square("e8")).toHaveAttribute("aria-label", "e8 black king");
+  await expect(page.locator(".marked")).toHaveCount(0);
   await snap("00-start");
   await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(square("e4")).toHaveAttribute("aria-label", "e4 black knight");
   await expect(page.locator(".journey")).toHaveCount(0);
   await expect(page.locator("nav,footer,header")).toHaveCount(0);
   await expect(page.getByText(/skip|show move|review|solution/i)).toHaveCount(
@@ -76,7 +81,8 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await expect(page.locator(".capture").first()).toBeVisible();
   await snap("02-selection");
   // Freeze short transitions for deterministic captures on slow renderers.
-  if (capture) await page.clock.pauseAt(now + 300000);
+  if (capture)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 300);
   await square("f7").click();
   if (capture) {
     await page.clock.runFor(320);
@@ -445,8 +451,10 @@ test("closing during engine analysis preserves the first miss", async ({
   await square("e5").click();
   await square("c6").click();
   await expect(page.getByText("Checking your move…")).toBeVisible();
+  await expect(page.getByTitle("Puzzle Elo")).toHaveText("983");
   await snap("24-analysis");
   await page.reload();
+  await expect(page.getByTitle("Puzzle Elo")).toHaveText("983");
   await ui(page).button("Start").click();
   await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
@@ -513,4 +521,74 @@ test("the last world awards max level and starts another lap", async ({
   await expect(page.locator(".worldTitle")).toContainText("Lap 2");
   await button("Statistics").click();
   await expect(page.locator("dialog .level")).toContainText("Max level");
+});
+
+test("opening formation moves pieces before the first turn", async ({
+  page,
+}) => {
+  const { button, square } = ui(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const motion = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const moved = new Set<string>();
+        function frame() {
+          const piece = document.querySelector('[data-square="f3"] img');
+          if (piece && getComputedStyle(piece).transform !== "none")
+            moved.add("queen");
+          const knight = document.querySelector(
+            '[aria-label="e4 black knight"] img',
+          );
+          if (knight && getComputedStyle(knight).transform !== "none")
+            moved.add("knight");
+          if (document.querySelector('[data-square="e4"]:enabled'))
+            resolve([...moved]);
+          else requestAnimationFrame(frame);
+        }
+        frame();
+      }),
+  );
+  await button("Start").click();
+  await expect(square("f3")).toBeEnabled();
+  expect(await motion).toEqual(["queen", "knight"]);
+});
+test("spend points on board and pawn styles and keep them after reload", async ({
+  page,
+}) => {
+  const { button } = ui(page);
+  await page.goto("/");
+  await expect(button("Shop")).toBeEnabled();
+  await page.evaluate(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, points: 250 },
+  );
+  await page.reload();
+  await button("Shop").click();
+  await expect(button("Buy Eclipse for 500 points")).toBeDisabled();
+  await button("Buy Aurora for 100 points").click();
+  await expect(button("Aurora equipped")).toBeDisabled();
+  await button("Buy Sapphire for 150 points").click();
+  await expect(page.getByRole("status")).toHaveText("0 points available");
+  await page.reload();
+  await expect(page.locator(".square.light").first()).toHaveCSS(
+    "background-color",
+    "rgb(205, 249, 239)",
+  );
+  await expect(page.getByTitle("Points")).toHaveText("0");
+  await button("Explore maps").click();
+  await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
+});
+
+test("a longer solve awards less Elo, points and XP on the same puzzle", async ({
+  page,
+}) => {
+  const { start, solve } = ui(page);
+  await start();
+  // Move only the wall clock. Animation timing and reply delays stay real.
+  await page.clock.setFixedTime(
+    new Date(await page.evaluate(() => Date.now() + 120000)),
+  );
+  await solve();
+  await expect(page.getByText("+9 Elo · +60 points · +15 XP")).toBeVisible();
 });

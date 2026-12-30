@@ -119,13 +119,21 @@ export function Stats({ s }: { s: Profile }) {
             <p>
               +{r.points} points · +{r.xp} XP
             </p>
+            {r.seconds !== undefined && (
+              <p>
+                {r.puzzleRating} Elo puzzle · {r.seconds}s · {r.mistakes}{" "}
+                mistakes
+              </p>
+            )}
             {r.evaluation && <p>Stockfish · {r.evaluation}</p>}
           </details>
         ))}
       <p className="muted">
-        Chessi estimates your puzzle strength using Elo and local Stockfish
-        analysis. Hints and mistakes end your streak. Close moves can reduce the
-        Elo loss. Results stay in this browser.
+        Puzzle Elo starts at 1,000. Harder opponents mean bigger wins and
+        smaller losses. Each mistake costs at least 1 Elo. Stockfish can soften
+        a near miss. The first hint on a clean puzzle also costs Elo. Assisted
+        solves earn fewer points and XP, without a second Elo charge on
+        completion. Only your turns count toward the 15 seconds per move target.
       </p>
     </>
   );

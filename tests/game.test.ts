@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import {
   initial,
   assist,
+  clock,
+  expectedScore,
   finish,
   match,
   position,
   loadProfile,
 } from "../lib/game";
+import { purchase } from "../lib/shop";
 import puzzles from "../lib/puzzles.json";
 
 test("all unique tactics have legal moves ending on the player turn", () => {
@@ -33,9 +36,66 @@ test("engine partial credit, retry protection, and hints", () => {
   const near = assist(initial, p, 0.4);
   assert.equal(finish(near, p).rating, 996);
   const miss = assist(initial, p);
-  assert.equal(finish(assist(miss, p, 0.4), p).rating, 983);
+  assert.equal(miss.rating, 983);
+  const again = assist(miss, p, 0.4);
+  assert.ok(again.rating < miss.rating);
+  assert.equal(finish(again, p).rating, again.rating);
+  assert.equal(
+    finish(again, p).history[0].delta,
+    again.rating - initial.rating,
+  );
+  assert.equal(assist(miss, p, 0, true), miss);
+  assert.equal(match(loadProfile(JSON.stringify(miss))).id, p.id);
   assert.equal(finish(miss, p).xp, 10);
   assert.equal(loadProfile("{").rating, 1000);
+});
+
+test("Elo expectation, difficulty and speed scale actual awards", () => {
+  assert.equal(expectedScore(1000, 1000), 0.5);
+  assert.equal(expectedScore(1000, 1400), 1 / 11);
+  const hard = { ...p, rating: 1400 };
+  const easy = { ...p, rating: 800 };
+  const fast = finish(initial, hard);
+  const slow = finish(
+    clock(clock(initial, hard, true, 0), hard, false, 120000),
+    hard,
+  );
+  const lower = finish(initial, easy);
+  for (const key of ["rating", "points", "xp"] as const) {
+    assert.ok(fast[key] > slow[key]);
+    assert.ok(fast[key] > lower[key]);
+  }
+  assert.ok(assist(initial, hard).rating > assist(initial, easy).rating);
+  assert.ok(assist(initial, hard, 0.4).rating < initial.rating);
+  assert.ok(
+    finish({ ...initial, rating: 1300 }, hard).history[0].delta <
+      fast.history[0].delta,
+  );
+});
+test("the clock counts solver turns across reloads and ignores reply time", () => {
+  const started = clock(initial, p, true, 1000);
+  const saved = loadProfile(JSON.stringify(started));
+  const paused = clock(saved, p, false, 8000);
+  const resumed = clock(paused, p, true, 50000);
+  const won = finish(clock(resumed, p, false, 54000), p);
+  assert.equal(won.history[0].seconds, 11);
+  assert.equal(won.attempt, undefined);
+  const old = loadProfile(
+    JSON.stringify({ ...initial, assisted: true, penalty: -17 }),
+  );
+  assert.equal(old.rating, 983);
+  assert.equal(finish(loadProfile(JSON.stringify(old)), p).rating, 983);
+});
+test("shop charges only once and never spends Elo or XP", () => {
+  assert.equal(purchase(initial, "Aurora"), initial);
+  const win = finish(initial, p);
+  const bought = purchase(win, "Aurora");
+  assert.equal(bought.points, 0);
+  assert.equal(bought.rating, win.rating);
+  assert.equal(bought.xp, win.xp);
+  const another = finish(loadProfile(JSON.stringify(bought)), match(bought));
+  assert.deepEqual(another.owned, ["Aurora"]);
+  assert.equal(purchase(another, "Aurora"), another);
 });
 
 import {

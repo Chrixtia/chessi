@@ -1194,3 +1194,59 @@ dialog .tool svg {
     transform: scale(1.12) translateY(-3%);
   }
 }
+
+.departing {
+  position: absolute;
+  width: 12.5%;
+  pointer-events: none;
+}
+.shopLink,
+.wallet,
+.shopItem,
+.shopItem button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.shopLink {
+  padding: 6px 12px;
+  margin-block: -6px;
+  border-radius: 12px;
+  color: #a1e5ff;
+  background: #18435c;
+  font-weight: 800;
+}
+.wallet {
+  color: #a1e5ff;
+  margin: 14px 0 6px;
+  font-weight: 800;
+}
+.shelf h3 {
+  margin: 16px 0 4px;
+}
+.shopItem {
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #ffffff14;
+}
+.shopItem i,
+.shopItem img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.shopItem button {
+  background: var(--lime);
+  color: #17300a;
+  padding: 10px;
+  min-width: 100px;
+  justify-content: center;
+  margin-left: auto;
+  border-radius: 12px;
+  font-weight: 800;
+}
+.shopItem button:disabled {
+  background: #343c48;
+  color: #c1cfde;
+}
