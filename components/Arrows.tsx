@@ -14,7 +14,7 @@ export function useAnnotations() {
   }
   function clear() {
     cancel();
-    setMarks([]);
+    if (marks.length) setMarks([]);
   }
   function target(e: PointerEvent) {
     const square = document
@@ -51,7 +51,7 @@ export function useAnnotations() {
         if (!drawing.current) return;
         const to = target(e);
         if (!to) return setPreview(undefined);
-        if (drawing.current.to !== to) {
+        if (!preview || drawing.current.to !== to) {
           drawing.current = { ...drawing.current, to };
           setPreview(drawing.current);
         }

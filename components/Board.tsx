@@ -182,7 +182,7 @@ export function Board({
   // After setup, a position change is one move or the inverse of a miss.
   // Animating the destination image keeps the accessible board up to date.
   useLayoutEffect(() => {
-    annotations.clear();
+    if (previous.current?.game !== game) annotations.clear();
     // Passing can start a new position while a piece is selected.
     if (!history.length) select(undefined);
     const before = previous.current;

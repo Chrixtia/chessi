@@ -271,10 +271,7 @@ export default function Home() {
   }
   function landed() {
     if (finishing) sound(failed ? "pass" : "solve");
-    if (phase === "deal") {
-      sound("deal");
-      setPhase("setup");
-    }
+    if (phase === "deal") setPhase("setup");
     if (phase === "setup") {
       setIndex(1);
       setPhase("opening");

@@ -20,6 +20,8 @@ npm run verify
 
 With an installed browser use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` instead. Set `SNAPSHOTS=./test-results/screens` for browser captures in separate desktop (1440 × 900) and mobile (390 × 844) folders. Verification checks types, replays all puzzle lines, tests scoring, builds the static export and exercises it in Chromium on port 3000. Use `npm start` after building to serve `out/`.
 
+For a repeatable map scroll benchmark, serve the production build, then run `node scripts/bench-map.mjs 3000` with the same Chromium configuration. Compare frame times on an otherwise idle machine.
+
 ## UI development
 
 The project includes three [UI Skills](https://github.com/ibelick/skills) under `.agents/skills`. Use `improve-ui` for read-only design reviews, `baseline-ui` for visual polish and `fixing-accessibility` for keyboard and screen reader support. The source revision is pinned in `skills-lock.json`. The skills are development resources and carry their own [MIT license](.agents/skills/LICENSE).

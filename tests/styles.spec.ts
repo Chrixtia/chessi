@@ -98,6 +98,13 @@ test("arrow gestures and hint arrows respect board orientation", async ({
     "M5.5 3.5 L5.5 1.5 L6.14 1.5",
   );
   await capture("35-knight");
+  await button("Flip board").click();
+  await expect(page.locator(".moveArrow g path").first()).toHaveAttribute(
+    "d",
+    /^M2.5 4.5 L2.5 6.5 /,
+  );
+  await button("Flip board").click();
+
   await page.locator('[data-square="d3"]').click();
   await expect(page.locator(".moveArrow")).toHaveCount(0);
   await button("Hint").click();
@@ -159,7 +166,18 @@ test("large map buffers shrink only during camera motion", async ({ page }) => {
   await button("Explore maps").click();
   const canvas = page.locator(".landscape canvas");
   await expect(canvas).toHaveAttribute("width", "900");
-  await page.locator(".scrollMap").evaluate((el) => el.scrollBy(0, -180));
-  await expect(canvas).toHaveAttribute("width", "540");
+  // Resolve on the actual resize instead of polling for a short-lived frame.
+  const moving = await canvas.evaluate(
+    (el) =>
+      new Promise<string | null>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          resolve(el.getAttribute("width"));
+        });
+        observer.observe(el, { attributes: true, attributeFilter: ["width"] });
+        document.querySelector(".scrollMap")!.scrollBy(0, -180);
+      }),
+  );
+  expect(moving).toBe("540");
   await expect(canvas).toHaveAttribute("width", "900");
 });
