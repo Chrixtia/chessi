@@ -670,3 +670,34 @@ test("a longer solve awards less Elo, points and XP on the same puzzle", async (
   await solve();
   await expect(page.getByText("+9 Elo · +60 points · +15 XP")).toBeVisible();
 });
+
+test("the next world's flag travels to its first stage and the crosshair returns", async ({
+  page,
+}) => {
+  const { button } = ui(page);
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, xp: 475 },
+  );
+  await page.goto("/");
+  await button("Explore maps").click();
+  const flag = page.getByTitle("Travel to Cactus Canyon");
+  await expect
+    .poll(() =>
+      flag.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        );
+      }),
+    )
+    .toBe(true);
+  await flag.click();
+  await expect(page.locator(".worldTitle")).toContainText("Cactus Canyon");
+  await expect(page.getByRole("status")).toHaveText("25 XP to unlock");
+  await button("Find my pawn").click();
+  await expect(page.getByRole("status")).toHaveText("Stage 20 of 20");
+});

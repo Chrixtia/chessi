@@ -190,6 +190,7 @@ export function Journey({
                 if (step > view + 3.75) return null;
                 const i = step % stages;
                 const { x, y, scale } = tile(step, view);
+                const gate = i === 0 && worldAt(step) !== world;
                 const here = step === active.step;
                 const earned = step < active.step;
                 const launch = jump < 1 && step === previous.step;
@@ -205,6 +206,9 @@ export function Journey({
                       (here || launch ? "here" : earned ? "earned" : "")
                     }
                     aria-label={label}
+                    title={
+                      gate ? "Travel to " + worlds[worldAt(step)][0] : undefined
+                    }
                     style={
                       {
                         left: x + "%",
@@ -213,7 +217,10 @@ export function Journey({
                         "--scale": scale,
                       } as CSSProperties
                     }
-                    onClick={() => select(selected === step ? undefined : step)}
+                    onClick={() => {
+                      if (gate) travel(worldAt(step) * stages);
+                      else select(selected === step ? undefined : step);
+                    }}
                   >
                     <span>
                       {here || launch ? null : earned ? (
@@ -224,9 +231,7 @@ export function Journey({
                         i + 1
                       )}
                     </span>
-                    {i === 0 && step > 0 && !here && !earned && (
-                      <Flag className="treasure" />
-                    )}
+                    {gate && !here && <Flag className="treasure" />}
                     {!here && !earned && (i + 1) % 5 === 0 && (
                       <Gem className="treasure" />
                     )}
