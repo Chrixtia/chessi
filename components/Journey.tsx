@@ -15,6 +15,7 @@ import {
   Crosshair,
   Crown,
   Flag,
+  House,
   LockKeyhole,
   Star,
   ChartColumn,
@@ -65,6 +66,7 @@ export function Journey({
   title,
   reward,
   ratingProgress,
+  home,
   retry,
   next,
   stats,
@@ -77,6 +79,7 @@ export function Journey({
   title: string;
   reward: ReactNode;
   ratingProgress?: ReactNode;
+  home?: () => void;
   retry?: () => void;
   next: () => void;
   stats: () => void;
@@ -352,28 +355,40 @@ export function Journey({
                   <ChevronRight />
                 </button>
               </div>
-              <div className="mapStatus" role="status">
-                {selected !== undefined ? (
-                  "Stage " +
-                  ((selected % stages) + 1) +
-                  " · " +
-                  (selected > active.step
-                    ? selectedXP - xp + " XP to unlock"
-                    : selected === active.step
-                      ? "Current"
-                      : "Complete")
-                ) : jump < 1 && crossing ? (
-                  worlds[previous.world][0] + " → " + worlds[active.world][0]
-                ) : world > active.world ? (
-                  <>
-                    <LockKeyhole size={15} />
-                    {xpAt(world) - localXP} XP to unlock
-                  </>
-                ) : world < active.world ? (
-                  "Map complete"
-                ) : (
-                  "Stage " + (level + 1) + " of " + stages
+              <div className="mapInfo">
+                {home && (
+                  <button
+                    className="mapHome"
+                    data-sound="close"
+                    onClick={home}
+                    aria-label="Home"
+                  >
+                    <House size={19} /> <span>Home</span>
+                  </button>
                 )}
+                <div className="mapStatus" role="status">
+                  {selected !== undefined ? (
+                    "Stage " +
+                    ((selected % stages) + 1) +
+                    " · " +
+                    (selected > active.step
+                      ? selectedXP - xp + " XP to unlock"
+                      : selected === active.step
+                        ? "Current"
+                        : "Complete")
+                  ) : jump < 1 && crossing ? (
+                    worlds[previous.world][0] + " → " + worlds[active.world][0]
+                  ) : world > active.world ? (
+                    <>
+                      <LockKeyhole size={15} />
+                      {xpAt(world) - localXP} XP to unlock
+                    </>
+                  ) : world < active.world ? (
+                    "Map complete"
+                  ) : (
+                    "Stage " + (level + 1) + " of " + stages
+                  )}
+                </div>
               </div>
             </div>
             <div className="mapCard">

@@ -208,7 +208,10 @@ export default function Home() {
   const location = progress(profile.xp);
   const gain = ended && !practice ? (result?.xp ?? 0) : 0;
   const unlocked = location.world !== progress(profile.xp - gain).world;
-  function next(player: Profile) {
+  function resetBoard(
+    player: Profile,
+    destination: "start" | "deal" | "setup",
+  ) {
     if (innerWidth <= 800)
       window.scrollTo({
         top: 0,
@@ -220,7 +223,7 @@ export default function Home() {
     setProfile(player);
     setPuzzle(match(player));
     setIndex(0);
-    setPhase(ended ? "deal" : "setup");
+    setPhase(destination);
     setHint("");
     setWrong("");
     flip(false);
@@ -408,8 +411,15 @@ export default function Home() {
               />
             )
           }
+          home={
+            ended
+              ? () => transition(() => resetBoard(profile, "start"))
+              : undefined
+          }
           retry={
-            ended ? () => transition(() => next(retry(profile, p))) : undefined
+            ended
+              ? () => transition(() => resetBoard(retry(profile, p), "deal"))
+              : undefined
           }
           reward={
             ended
@@ -417,7 +427,11 @@ export default function Home() {
               : worlds[location.world][0] + " · Stage " + (location.stage + 1)
           }
           next={() =>
-            transition(ended ? () => next(profile) : () => setPhase("start"))
+            transition(
+              ended
+                ? () => resetBoard(profile, "deal")
+                : () => setPhase("start"),
+            )
           }
           stats={() => show("Stats")}
         />
@@ -560,7 +574,7 @@ export default function Home() {
                   className="primary"
                   disabled={!ready}
                   data-sound="start"
-                  onClick={() => next(profile)}
+                  onClick={() => resetBoard(profile, "setup")}
                 >
                   <Play fill="currentColor" /> Start
                 </button>

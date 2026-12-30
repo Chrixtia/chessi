@@ -881,3 +881,45 @@ test("rated losses reconcile the displayed totals and the floor shows no change"
     await page.reload();
   }
 });
+
+test("Home saves the result and leaves the next puzzle unstarted", async ({
+  page,
+}) => {
+  const { start, solve, button } = ui(page);
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
+  await start();
+  await solve();
+  const solved = await saved();
+  const home = button("Home");
+  const before = await home.boundingBox();
+  await button("Next map").click();
+  await expect(page.getByRole("status")).toContainText("unlock");
+  expect((await home.boundingBox())?.x).toBe(before?.x);
+  await expect(home).toBeInViewport({ ratio: 1 });
+  await home.click();
+  await expect(button("Start")).toBeEnabled();
+  expect(await saved()).toEqual(solved);
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(page.locator(".training")).not.toContainText("#slBiS");
+  async function pass() {
+    await button("Hint").click();
+    await button("Hint").click();
+    await button("Pass").click();
+  }
+  await pass();
+  await expect(home).toBeVisible();
+  await button("Retry").click();
+  await pass();
+  await expect(page.getByText("Practice complete")).toBeVisible();
+  const replayed = await saved();
+  await home.focus();
+  await page.keyboard.press("Enter");
+  await expect(button("Start")).toBeEnabled();
+  await expect(page.getByText("Unrated retry")).toHaveCount(0);
+  await expect(page.locator(".hint")).toHaveCount(0);
+  expect(await saved()).toEqual(replayed);
+  await button("Start").click();
+  await expect(page.getByText("Black to move")).toBeVisible();
+});
