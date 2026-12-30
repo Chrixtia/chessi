@@ -1511,7 +1511,7 @@ dialog[aria-label="Shop"] .inner {
   display: flex;
   flex-direction: column;
   position: relative;
-  max-height: calc(90dvh - 2px);
+  height: calc(90dvh - 2px);
   padding: 0;
 }
 dialog[aria-label="Shop"] .close {
@@ -1567,6 +1567,10 @@ dialog[aria-label="Shop"] .close {
 }
 .shelf {
   scroll-margin-top: 12px;
+}
+/* Keep the final category aligned beneath the sticky shop header. */
+.shelf:last-child {
+  min-height: 100%;
 }
 .shelf h3 {
   margin: 22px 0 10px;

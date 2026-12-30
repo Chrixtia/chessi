@@ -8,6 +8,7 @@ import { Crown } from "lucide-react";
 import Piece from "./Piece";
 type Props = {
   set?: string;
+  launching: boolean;
   game: Chess;
   finishing: boolean;
   landed: () => void;
@@ -152,6 +153,7 @@ export function Board({ theme, ...props }: Props & { theme: string }) {
 
 function Playfield({
   set,
+  launching,
   game,
   finishing,
   landed,
@@ -202,6 +204,9 @@ function Playfield({
     const before = previous.current;
     previous.current = { game, flip };
 
+    // The splash owns the first entrance. Do not start a second deal if
+    // hydration finishes just as the splash fades.
+    if (!before && launching) return;
     const root = board.current!;
     const dropped = drop.current;
     drop.current = null;

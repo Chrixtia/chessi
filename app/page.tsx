@@ -448,6 +448,7 @@ export default function Home() {
             </button>
           </header>
           <Board
+            launching={loading}
             theme={prefs.theme}
             set={profile.pieces}
             finishing={finishing}

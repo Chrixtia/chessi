@@ -264,6 +264,7 @@ test("every board is playable with zero gems in the shop and settings", async ({
   await button("Shop").click();
   await button("Boards").click();
   await expect(page.locator(".boardPreview")).toHaveCount(11);
+  await expect(page.locator("#Pine")).not.toBeInViewport();
   await expect(page.locator("#Forest button:enabled")).toHaveCount(10);
   await button("Equip Eclipse").click();
   await expect(page.getByRole("status")).toHaveText("0 gems available");

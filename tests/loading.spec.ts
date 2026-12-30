@@ -108,8 +108,13 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".launch[data-revealing]")) return;
       performance.mark("reveal", {
-        detail: getComputedStyle(document.querySelector(".square .piece")!)
-          .animationName,
+        detail: document
+          .querySelector(".board")!
+          .getAnimations({ subtree: true })
+          .filter((anim) => !(anim instanceof CSSTransition))
+          .map((anim) =>
+            anim instanceof CSSAnimation ? anim.animationName : "other",
+          ),
       });
       observer.disconnect();
     });
@@ -131,7 +136,7 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
       () =>
         (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
     ),
-  ).toBe("launch-land");
+  ).toEqual(Array(32).fill("launch-land"));
   const duration = await page.evaluate(
     () => performance.measure("intro", "chessi-launch", "reveal").duration,
   );
