@@ -23,16 +23,11 @@ import {
   worlds,
 } from "../lib/trail";
 
+import { Globe, tile } from "./Globe";
+
 const stride = 110;
-const tile = (step: number, camera: number) => {
-  const angle = Math.min(1.52, 0.42 + (step - camera) * 0.265);
-  const scale = Math.cos(angle);
-  return {
-    x: 50 + [0, 16, 0, -16][(step + 4) % 4] * scale,
-    y: 94.8 - 69 * Math.sin(angle),
-    scale,
-  };
-};
+const end = stages * worlds.length - 1;
+const scrollPosition = (step: number) => (end - step) * stride;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Journey({
@@ -62,7 +57,7 @@ export function Journey({
   const [selected, select] = useState<number>();
   useLayoutEffect(() => {
     const el = viewport.current!;
-    el.scrollTop = current * stride;
+    el.scrollTop = scrollPosition(current);
     if (!hopping || reduced()) return;
     const motion = { t: 0 };
     setJump(0);
@@ -79,7 +74,7 @@ export function Journey({
   }, [current, hopping]);
   function travel(step: number) {
     viewport.current?.scrollTo({
-      top: step * stride,
+      top: scrollPosition(step),
       behavior:
         reduced() || Math.abs(step - camera) >= stages ? "instant" : "smooth",
     });
@@ -95,14 +90,15 @@ export function Journey({
   const from = tile(pawnStep - 1, view),
     to = tile(pawnStep, view);
   const arc = Math.sin(jump * Math.PI);
-  const image =
-    "url(/map/world-" + String(world + 1).padStart(2, "0") + ".webp)";
-  const total = stages * worlds.length;
   return (
     <div
       className="atlas"
       style={
-        { "--sky": sky, "--mist": mist, "--scene": image } as CSSProperties
+        {
+          "--sky": sky,
+          "--mist": mist,
+          "--ground": worlds[world][4],
+        } as CSSProperties
       }
     >
       <div
@@ -114,15 +110,16 @@ export function Journey({
           setCamera(
             Math.max(
               0,
-              Math.min(total - 1, e.currentTarget.scrollTop / stride),
+              Math.min(end, end - e.currentTarget.scrollTop / stride),
             ),
           );
           select(undefined);
         }}
       >
-        <div style={{ height: "calc(100% + " + (total - 1) * stride + "px)" }}>
+        <div style={{ height: "calc(100% + " + end * stride + "px)" }}>
           <section className="journey" aria-label={name + " map"}>
             <div className="landscape" key={world}>
+              <Globe world={world} view={view} />
               <div className="rays" />
               {Array.from({ length: 28 }, (_, i) => (
                 <i
