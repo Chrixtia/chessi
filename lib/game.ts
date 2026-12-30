@@ -8,7 +8,9 @@ export type Result = {
   seconds?: number;
   puzzleRating?: number;
   mistakes?: number;
-  outcome: "clean" | "assisted" | "skipped";
+  // Assisted and skipped remain readable in older histories.
+  outcome: "clean" | "failed" | "assisted" | "skipped";
+  passed?: boolean;
   delta: number;
   points: number;
   xp: number;
@@ -24,7 +26,9 @@ const base = {
   penalty: 0,
 };
 export type Profile = typeof base & {
+  deviation?: number;
   attempt?: {
+    practice?: boolean;
     id: string;
     elapsed: number;
     since?: number;
@@ -47,16 +51,18 @@ export function match(player: Profile) {
       .slice(player.history.length - (player.history.length % puzzles.length))
       .map((r) => r.id),
   );
-  // A pass on the last puzzle of a cycle must also advance.
-  if (!seen.size && player.history.at(-1)?.outcome === "skipped")
-    seen.add(player.history.at(-1)!.id);
+  // Do not immediately repeat the final puzzle of a cycle.
+  if (!seen.size) seen.add(player.history.at(-1)!.id);
+  // Probe harder puzzles while placement has only wins. A loss or the end
+  // of placement brings matchmaking back to the current estimate.
+  const probe =
+    player.history.length < placementSize &&
+    player.streak === player.history.length;
+  const target = player.rating + (probe ? 350 : 0);
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
-    if (
-      !best ||
-      Math.abs(p.rating - player.rating) < Math.abs(best.rating - player.rating)
-    )
+    if (!best || Math.abs(p.rating - target) < Math.abs(best.rating - target))
       best = p;
   }
   return best!;
@@ -68,6 +74,25 @@ export function position(p: Puzzle, index: number) {
 }
 export function expectedScore(player: number, puzzle: number) {
   return 1 / (1 + 10 ** ((puzzle - player) / 400));
+}
+
+export const placementSize = 5;
+const q = Math.LN10 / 400;
+const minRating = 100;
+const minDeviation = 75;
+const maxDeviation = 350;
+
+// Glicko, one observation per period. The offline pack has fixed puzzle
+// ratings, so opponent RD = 0 and g(RD) = 1. See README for tuning choices.
+function rate(s: Profile, p: Puzzle, score: 0 | 1) {
+  const expected = expectedScore(s.rating, p.rating);
+  // Established saves predate RD. Keep their rating and use small updates.
+  const prior = s.deviation ?? (s.history.length ? minDeviation : maxDeviation);
+  const variance = 1 / (1 / prior ** 2 + q ** 2 * expected * (1 - expected));
+  const deviation = Math.max(minDeviation, Math.sqrt(variance));
+  const change = q * variance * (score - expected);
+  const delta = (score ? 1 : -1) * Math.max(1, Math.round(Math.abs(change)));
+  return { rating: Math.max(minRating, s.rating + delta), deviation };
 }
 
 // Only the solver's turns run the clock. Persist the running timestamp so
@@ -85,6 +110,7 @@ export function clock(
   return {
     ...s,
     attempt: {
+      ...s.attempt,
       id: p.id,
       elapsed: elapsedMs(s, now),
       since: running ? now : undefined,
@@ -94,46 +120,30 @@ export function clock(
   };
 }
 
-export function assist(
-  s: Profile,
-  p: Puzzle,
-  credit = 0,
-  hint = false,
-): Profile {
-  const expected = expectedScore(s.rating, p.rating);
-  const loss =
-    hint && s.assisted ? 0 : Math.max(1, Math.round(32 * (expected - credit)));
-  const attempt = s.attempt ?? { id: p.id, elapsed: 0, mistakes: 0 };
+export function retry(s: Profile, p: Puzzle): Profile {
+  if (s.attempt || s.history.at(-1)?.id !== p.id) return s;
   return {
     ...s,
-    rating: s.rating - loss,
-    assisted: true,
-    penalty: s.penalty - loss,
-    streak: 0,
+    attempt: { id: p.id, elapsed: 0, mistakes: 0, practice: true },
+  };
+}
+
+export function assist(s: Profile, p: Puzzle, hint = false): Profile {
+  const attempt = s.attempt ?? { id: p.id, elapsed: 0, mistakes: 0 };
+  const failed = !attempt.practice && !s.assisted;
+  const update = failed ? rate(s, p, 0) : undefined;
+  return {
+    ...s,
+    ...update,
+    assisted: !attempt.practice,
+    penalty: update ? update.rating - s.rating : s.penalty,
+    streak: failed ? 0 : s.streak,
     attempt: {
       ...attempt,
       mistakes: attempt.mistakes + Number(!hint),
       hints: (attempt.hints ?? 0) + Number(hint),
     },
   };
-}
-export function finish(s: Profile, p: Puzzle): Profile {
-  const clean = !s.assisted;
-  const seconds = Math.ceil((s.attempt?.elapsed ?? 0) / 1000);
-  const par = 15 * (p.moves.length / 2);
-  const speed = Math.max(0.6, Math.sqrt(par / Math.max(par, seconds)));
-  const expected = expectedScore(s.rating - s.penalty, p.rating);
-  const gain = clean ? Math.max(1, Math.round(32 * (1 - expected) * speed)) : 0;
-  // Difficulty in 5% bands keeps rewards stable for near-equal pairings.
-  const factor = (Math.round((1.5 - expected) * 20) / 20) * speed;
-  const points = Math.round((clean ? 20 + Math.min(s.streak, 10) : 5) * factor);
-  const xp = Math.round((clean ? 25 : 10) * factor);
-  return recordResult(s, p, {
-    outcome: clean ? "clean" : "assisted",
-    points,
-    xp,
-    gain,
-  });
 }
 
 export function canPass(s: Profile, p: Puzzle) {
@@ -142,43 +152,46 @@ export function canPass(s: Profile, p: Puzzle) {
 
 export function passPuzzle(s: Profile, p: Puzzle, now: number): Profile {
   if (!canPass(s, p)) return s;
-  return recordResult(clock(s, p, false, now), p, {
-    outcome: "skipped",
-    points: 0,
-    xp: 0,
-    gain: 0,
-  });
+  return recordResult(clock(s, p, false, now), p, true);
 }
 
-function recordResult(
-  s: Profile,
-  p: Puzzle,
-  {
-    outcome,
-    points,
-    xp,
-    gain,
-  }: Pick<Result, "outcome" | "points" | "xp"> & { gain: number },
-): Profile {
+export function finish(s: Profile, p: Puzzle): Profile {
+  return recordResult(s, p, false);
+}
+
+function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
   const { attempt, evaluation, ...player } = s;
+  if (attempt?.practice) return player;
+
+  const clean = !s.assisted && !passed;
+  // A failed attempt was already rated at the first mistake or hint.
+  const update = s.assisted ? undefined : rate(s, p, clean ? 1 : 0);
+  const seconds = Math.ceil((attempt?.elapsed ?? 0) / 1000);
+  const par = 15 * (p.moves.length / 2);
+  const speed = Math.max(0.6, Math.sqrt(par / Math.max(par, seconds)));
+  const expected = expectedScore(s.rating, p.rating);
+  const factor = clean ? (Math.round((1.5 - expected) * 20) / 20) * speed : 0;
+  const points = Math.round((20 + Math.min(s.streak, 10)) * factor);
+  const xp = Math.round(25 * factor);
   const result: Result = {
     id: p.id,
-    seconds: Math.ceil((attempt?.elapsed ?? 0) / 1000),
+    seconds,
     puzzleRating: p.rating,
     mistakes: attempt?.mistakes ?? 0,
     ...(evaluation ? { evaluation } : {}),
-    outcome,
+    ...(passed ? { passed } : {}),
+    outcome: clean ? "clean" : "failed",
     points,
     xp,
-    delta: gain + s.penalty,
+    delta: update ? update.rating - s.rating : s.penalty,
   };
   return {
     ...player,
-    rating: s.rating + gain,
+    ...update,
     points: s.points + points,
     xp: s.xp + xp,
-    solved: s.solved + Number(outcome !== "skipped"),
-    streak: outcome === "clean" ? s.streak + 1 : 0,
+    solved: s.solved + Number(clean),
+    streak: clean ? s.streak + 1 : 0,
     assisted: false,
     penalty: 0,
     history: [...s.history, result],
@@ -204,12 +217,20 @@ export function loadProfile(raw: string | null): Profile {
           (p.attempt.since !== undefined && !Number.isFinite(p.attempt.since)))
       )
         delete p.attempt;
+      if (
+        !Number.isFinite(p.deviation) ||
+        p.deviation < minDeviation ||
+        p.deviation > maxDeviation
+      )
+        delete p.deviation;
       if (!Array.isArray(p.owned)) delete p.owned;
       // Older saves deferred the first loss until the puzzle was finished.
       if (p.assisted && !p.attempt) {
         p.attempt = { id: match(p).id, elapsed: 0, mistakes: 0 };
         p.rating += p.penalty;
       }
+      // Apply the floor during migration so a later loss cannot grant Elo.
+      p.rating = Math.max(minRating, p.rating);
       return p;
     }
   } catch {}

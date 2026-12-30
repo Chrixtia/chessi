@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
+  RotateCcw,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -36,6 +37,8 @@ export function Journey({
   gain,
   title,
   reward,
+  placement,
+  retry,
   next,
   stats,
 }: {
@@ -44,6 +47,8 @@ export function Journey({
   gain: number;
   title: string;
   reward: string;
+  placement?: string;
+  retry?: () => void;
   next: () => void;
   stats: () => void;
 }) {
@@ -334,6 +339,9 @@ export function Journey({
             <div className="mapCard">
               <div>
                 <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
+                {placement && (
+                  <strong className="placement">{placement}</strong>
+                )}
                 <p>{reward}</p>
               </div>
               <div className="mapXP">
@@ -356,8 +364,17 @@ export function Journey({
               </div>
               <div className="controls">
                 <button className="primary" onClick={next}>
-                  {gain ? "Next puzzle" : "Back to start"} <ArrowRight />
+                  {retry ? "Next puzzle" : "Back to start"} <ArrowRight />
                 </button>
+                {retry && (
+                  <button
+                    className="tool retry"
+                    onClick={retry}
+                    title="Replay without changing scores"
+                  >
+                    <RotateCcw /> Retry
+                  </button>
+                )}
                 <button
                   className="tool"
                   aria-label="Find my pawn"

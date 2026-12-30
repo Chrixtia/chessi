@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   initial,
   assist,
+  retry,
+  placementSize,
   clock,
   expectedScore,
   finish,
@@ -27,29 +29,63 @@ test("first puzzle and clean rewards", () => {
   const win = finish(initial, p);
   assert.deepEqual(
     [win.rating, win.points, win.xp, win.streak, win.solved],
-    [1015, 20, 25, 1, 1],
+    [1170, 20, 25, 1, 1],
   );
   const next = match(win);
   assert.notEqual(next.id, p.id);
-  assert.ok(Math.abs(next.rating - win.rating) < 10);
+  assert.ok(Math.abs(next.rating - (win.rating + 350)) < 10);
   assert.deepEqual(loadProfile(JSON.stringify(win)), win);
 });
-test("engine partial credit, retry protection, and hints", () => {
-  const near = assist(initial, p, 0.4);
-  assert.equal(finish(near, p).rating, 996);
-  const miss = assist(initial, p);
-  assert.equal(miss.rating, 983);
-  const again = assist(miss, p, 0.4);
-  assert.ok(again.rating < miss.rating);
-  assert.equal(finish(again, p).rating, again.rating);
-  assert.equal(
-    finish(again, p).history[0].delta,
-    again.rating - initial.rating,
-  );
-  assert.equal(assist(miss, p, 0, true).rating, miss.rating);
-  assert.equal(match(loadProfile(JSON.stringify(miss))).id, p.id);
-  assert.equal(finish(miss, p).xp, 10);
+test("five adaptive placements update difficulty and uncertainty across reloads", () => {
+  assert.equal(placementSize, 5);
+  for (const win of [true, false]) {
+    let player = initial;
+    let rd = 350;
+    const seen = new Set();
+    for (let i = 0; i < placementSize; i++) {
+      const puzzle = match(player);
+      assert.ok(!seen.has(puzzle.id));
+      seen.add(puzzle.id);
+      const rated = finish(win ? player : assist(player, puzzle), puzzle);
+      assert.ok(
+        win ? rated.rating > player.rating : rated.rating < player.rating,
+      );
+      assert.ok(rated.deviation! < rd);
+      rd = rated.deviation!;
+      player = loadProfile(JSON.stringify(rated));
+    }
+    assert.equal(player.history.length, 5);
+    assert.equal(player.rating, win ? 2002 : 502);
+    if (win) assert.ok(Math.abs(match(player).rating - player.rating) < 10);
+  }
+});
+
+test("one loss survives mistakes, hints and reloads with no solve or rewards", () => {
+  const miss = assist({ ...initial, streak: 3 }, p);
+  assert.equal(miss.rating, 819);
+  assert.equal(miss.streak, 0);
+  const again = assist(loadProfile(JSON.stringify(miss)), p);
+  assert.equal(match(again).id, p.id);
+  const end = finish(assist(again, p, true), p);
+  assert.equal(end.deviation, miss.deviation);
+  assert.equal(end.rating, miss.rating);
+  assert.deepEqual([end.points, end.xp, end.solved, end.streak], [0, 0, 0, 0]);
+  assert.equal(end.history[0].outcome, "failed");
+  assert.equal(end.history[0].mistakes, 2);
+  assert.equal(end.history[0].delta, -181);
   assert.equal(loadProfile("{").rating, 1000);
+});
+
+test("retry is unrated even across a reload, hint or pass", () => {
+  for (const rated of [finish(initial, p), finish(assist(initial, p), p)]) {
+    const practice = loadProfile(
+      JSON.stringify(clock(retry(rated, p), p, true, 0)),
+    );
+    assert.equal(match(practice).id, p.id);
+    assert.deepEqual(finish(practice, p), rated);
+    const helped = assist(assist(assist(practice, p), p, true), p, true);
+    assert.deepEqual(passPuzzle(helped, p, 5000), rated);
+  }
 });
 
 test("Elo expectation, difficulty and speed scale actual awards", () => {
@@ -63,12 +99,13 @@ test("Elo expectation, difficulty and speed scale actual awards", () => {
     hard,
   );
   const lower = finish(initial, easy);
-  for (const key of ["rating", "points", "xp"] as const) {
+  assert.equal(fast.rating, slow.rating);
+  for (const key of ["points", "xp"] as const) {
     assert.ok(fast[key] > slow[key]);
     assert.ok(fast[key] > lower[key]);
   }
   assert.ok(assist(initial, hard).rating > assist(initial, easy).rating);
-  assert.ok(assist(initial, hard, 0.4).rating < initial.rating);
+  assert.ok(assist(initial, hard).rating < initial.rating);
   assert.ok(
     finish({ ...initial, rating: 1300 }, hard).history[0].delta <
       fast.history[0].delta,
@@ -108,7 +145,7 @@ import {
   worlds,
   squareCost,
 } from "../lib/trail";
-test("XP carries across assisted hops, maps, and laps", () => {
+test("XP carries across partial hops, maps, and laps", () => {
   assert.equal(progress(20).stage, 0);
   assert.deepEqual(progress(30), {
     step: 1,
@@ -162,20 +199,19 @@ test("lower awards preserve the streak cap, XP and earlier points", () => {
   assert.equal(win.points, 156);
   assert.equal(win.xp, 25);
   assert.equal(finish({ ...initial, streak: 50 }, p).points, 30);
-  assert.equal(finish(assist(initial, p), p).points, 5);
+  assert.equal(finish(assist(initial, p), p).points, 0);
 });
 
 test("only two hints unlock a pass, including across mistakes and reloads", () => {
   const first = assist(
     { ...initial, points: 40, xp: 25, streak: 2, solved: 2 },
     p,
-    0,
     true,
   );
   assert.equal(passPuzzle(first, p, 1000), first);
   const retry = clock(assist(first, p), p, true, 1000);
   assert.equal(canPass(retry, p), false);
-  const second = loadProfile(JSON.stringify(assist(retry, p, 0, true)));
+  const second = loadProfile(JSON.stringify(assist(retry, p, true)));
   assert.ok(canPass(second, p));
   assert.equal(second.rating, retry.rating);
   const passed = passPuzzle(second, p, 3500);
@@ -183,7 +219,7 @@ test("only two hints unlock a pass, including across mistakes and reloads", () =
     [passed.points, passed.xp, passed.solved, passed.streak, passed.rating],
     [40, 25, 2, 0, second.rating],
   );
-  assert.equal(passed.history[0].outcome, "skipped");
+  assert.equal(passed.history[0].outcome, "failed");
   assert.equal(passed.history[0].delta, second.rating - initial.rating);
   assert.equal(passed.history[0].seconds, 3);
   assert.equal(passed.history[0].mistakes, 1);
@@ -209,4 +245,53 @@ test("a pass advances even when the puzzle pool resets", () => {
   };
   assert.equal(match(last).id, p.id);
   assert.notEqual(match(passPuzzle(last, p, 1000)).id, p.id);
+});
+
+test("rating updates settle at 15 per even match and never go below the floor", () => {
+  const veteran = { ...initial, rating: p.rating, deviation: 75 };
+  assert.equal(finish(veteran, p).history[0].delta, 15);
+  assert.equal(finish(assist(veteran, p), p).history[0].delta, -15);
+  assert.equal(assist({ ...veteran, rating: 100 }, p).rating, 100);
+});
+
+test("placement results use the rating of each puzzle, not just the total wins", () => {
+  function run(offset: number) {
+    let s = initial;
+    for (const win of [true, false, true, false, true]) {
+      const puzzle = { ...match(s), rating: s.rating + offset };
+      s = finish(win ? s : assist(s, puzzle), puzzle);
+    }
+    return s.rating;
+  }
+  assert.ok(run(150) > run(-150));
+});
+
+test("adaptive placement lowers modelled error across all 32 result sequences", () => {
+  const skills = [600, 900, 1200, 1500, 1800, 2100, 2400];
+  function meanError(adaptive: boolean) {
+    function error(player: typeof initial, skill: number): number {
+      if (player.history.length === placementSize)
+        return Math.abs(player.rating - skill);
+      // Clear the streak only for the control group's puzzle selection.
+      const puzzle = match(adaptive ? player : { ...player, streak: 0 });
+      const chance = expectedScore(skill, puzzle.rating);
+      return (
+        chance * error(finish(player, puzzle), skill) +
+        (1 - chance) * error(finish(assist(player, puzzle), puzzle), skill)
+      );
+    }
+    return (
+      skills.reduce((sum, skill) => sum + error(initial, skill), 0) /
+      skills.length
+    );
+  }
+  assert.ok(meanError(true) < meanError(false));
+});
+
+test("a loss cannot raise a legacy rating below the new floor", () => {
+  const old = loadProfile(JSON.stringify({ ...initial, rating: 70 }));
+  assert.equal(old.rating, 100);
+  const lost = finish(assist(old, p), p);
+  assert.ok(lost.rating <= old.rating);
+  assert.equal(lost.history[0].delta, 0);
 });

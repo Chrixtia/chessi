@@ -27,6 +27,8 @@ import { Stats, Level } from "../components/Profile";
 import { Dialog } from "../components/Dialog";
 import {
   initial,
+  placementSize,
+  retry,
   loadProfile,
   match,
   position,
@@ -73,9 +75,19 @@ type Phase =
   | "finishing"
   | "thinking"
   | "mistake"
-  | "won";
+  | "ended";
 
-// Never supply the target square or play a move for the solver.
+function showMove(move: string) {
+  const promotion = { q: "queen", b: "bishop", r: "rook", n: "knight" }[
+    move[4]
+  ];
+  return (
+    `Move ${move.slice(0, 2)} → ${move.slice(2, 4)}` +
+    (promotion ? `, promote to ${promotion}` : "")
+  );
+}
+
+// The first hint only names the tactic.
 function clue(game: Chess, move: string) {
   const g = new Chess(game.fen());
   const m = g.move(move);
@@ -122,7 +134,8 @@ export default function Home() {
   const [index, setIndex] = useState(1);
   const [wrong, setWrong] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [hint, setHint] = useState("");
+  const [hint, setHint] = useState<"" | "move" | "idea">("");
+  const [practiceEnd, setPracticeEnd] = useState(false);
   const [invert, flip] = useState(false);
 
   const [storageError, warn] = useState(false);
@@ -139,12 +152,18 @@ export default function Home() {
     return g;
   }, [index, p, wrong, dealing]);
   const black = p.fen.split(" ")[1] === "w";
-  const won = phase === "won",
+  const ended = phase === "ended",
     analyzing = phase === "thinking";
   const finishing = phase === "finishing";
   const replying = phase === "reply" || phase === "responding";
   const busy = setup || analyzing || replying || finishing;
   const result = profile.history.at(-1);
+  const practice = profile.attempt?.practice || practiceEnd;
+  const played = profile.history.length;
+  const placing = played < placementSize;
+  const failed =
+    profile.assisted ||
+    ((finishing || ended) && !practice && result?.outcome === "failed");
   const missed = phase === "mistake" || phase === "thinking";
   useEffect(() => {
     try {
@@ -184,9 +203,9 @@ export default function Home() {
       };
     }
   }, [phase, p]);
-  const map = won || phase === "map";
+  const map = ended || phase === "map";
   const location = progress(profile.xp);
-  const gain = won ? (result?.xp ?? 0) : 0;
+  const gain = ended && !practice ? (result?.xp ?? 0) : 0;
   const unlocked = location.world !== progress(profile.xp - gain).world;
   function next(player: Profile) {
     if (innerWidth <= 800)
@@ -196,9 +215,11 @@ export default function Home() {
           ? "instant"
           : "smooth",
       });
+    setPracticeEnd(false);
+    setProfile(player);
     setPuzzle(match(player));
     setIndex(0);
-    setPhase(won ? "deal" : "setup");
+    setPhase(ended ? "deal" : "setup");
     setHint("");
     setWrong("");
     flip(false);
@@ -215,27 +236,28 @@ export default function Home() {
       setWrong(uci);
       setPhase("thinking");
       // Record the miss even if the tab closes while Stockfish is loading.
-      let creditProfile = assist(paused, p);
-      setProfile(creditProfile);
+      const failedProfile = assist(paused, p);
+      setProfile(failedProfile);
       try {
         const verdict = await judge(game.fen(), uci, p.moves[index]);
         setFeedback(verdict.text);
-        creditProfile = {
-          ...assist(paused, p, verdict.credit),
-          engineChecks: (profile.engineChecks ?? 0) + 1,
-          closeMoves: (profile.closeMoves ?? 0) + Number(verdict.credit > 0),
-          evaluation: verdict.evaluation,
-        };
+        if (!practice)
+          setProfile({
+            ...failedProfile,
+            engineChecks: (profile.engineChecks ?? 0) + 1,
+            closeMoves: (profile.closeMoves ?? 0) + Number(verdict.close),
+            evaluation: verdict.evaluation,
+          });
       } catch {
         setFeedback("Analysis unavailable. Retry or ask for a hint.");
       }
-      setProfile(creditProfile);
       setPhase("mistake");
       return;
     }
     if (index === p.moves.length - 1 || test.isCheckmate()) {
       if (uci === p.moves[index]) setIndex(index + 1);
       else setWrong(uci);
+      setPracticeEnd(!!practice);
       setProfile(finish(paused, p));
       setPhase("finishing");
     } else {
@@ -249,7 +271,7 @@ export default function Home() {
     }
   }
   function landed() {
-    if (finishing && prefs.sound) tick(true);
+    if (finishing && !failed && prefs.sound) tick(true);
     if (phase === "deal") setPhase("setup");
     if (phase === "setup") {
       setIndex(1);
@@ -260,19 +282,20 @@ export default function Home() {
       setProfile((s) => clock(s, p, true, now));
       setPhase("play");
     }
-    if (finishing) transition(() => setPhase("won"));
+    if (finishing) transition(() => setPhase("ended"));
   }
   function pass() {
     if (phase !== "play" && phase !== "mistake") return;
     const updated = passPuzzle(profile, p, Date.now());
     if (updated === profile) return;
+    setPracticeEnd(!!practice);
     setProfile(updated);
-    next(updated);
+    setPhase("ended");
   }
   function giveHint() {
     if (phase !== "play") return;
-    setProfile(assist(profile, p, 0, true));
-    setHint(hint ? "piece" : "idea");
+    setProfile(assist(profile, p, true));
+    setHint(profile.attempt?.hints ? "move" : "idea");
   }
   function choose(item: Item | "Pine") {
     if (item === "Pine") {
@@ -289,49 +312,55 @@ export default function Home() {
   const skin = boards[prefs.theme as keyof typeof boards];
   const pawn = pawns[profile.pawn as keyof typeof pawns];
   const turn = black ? "Black" : "White";
-  const title = start
-    ? "Ready to play?"
-    : setup
-      ? "Setting up…"
-      : finishing
-        ? game.isCheckmate()
-          ? "Checkmate!"
-          : "Solved!"
-        : won
-          ? profile.xp >= lapXP && profile.xp - gain < lapXP
-            ? "Level " + maxLevel + " reached!"
-            : unlocked
-              ? worlds[location.world][0] + " unlocked!"
-              : "Puzzle solved!"
-          : analyzing
-            ? "Checking your move…"
-            : missed
-              ? "Try again · " + profile.penalty + " Elo"
-              : replying
-                ? "Good move!"
-                : turn + " to move";
-  const subtitle = start
-    ? "Start a puzzle to test your tactics."
-    : setup
-      ? "Watch the opening move."
-      : finishing
-        ? "Well played!"
-        : won && result
-          ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
-          : analyzing
-            ? "Stockfish is analyzing locally."
-            : missed
-              ? feedback
-              : replying
-                ? "Watch for the reply."
-                : hint === "piece"
-                  ? "Find the move for the highlighted piece."
-                  : hint
-                    ? clue(game, p.moves[index])
-                    : index > 1
-                      ? "Keep going. Find the next move."
-                      : "Find the best move.";
-  const stepHint = hint === "piece" ? p.moves[index].slice(0, 2) : "";
+  function feedbackText(): [string, string] {
+    if (start)
+      return [
+        "Ready to play?",
+        practice
+          ? "Resume your unrated retry."
+          : placing
+            ? "Play five puzzles to estimate your Elo."
+            : "Start a puzzle to test your tactics.",
+      ];
+    if (setup) return ["Setting up…", "Watch the opening move."];
+    if (finishing) {
+      if (failed) return ["Puzzle failed", "You completed the line."];
+      return [game.isCheckmate() ? "Checkmate!" : "Solved!", "Well played!"];
+    }
+    if (analyzing)
+      return ["Checking your move…", "Stockfish is analyzing locally."];
+    if (missed)
+      return [
+        practice ? "Try again" : "Failed · " + profile.penalty + " Elo",
+        feedback,
+      ];
+    if (replying) return ["Good move!", "Watch for the reply."];
+    const title = failed
+      ? "Failed · " + profile.penalty + " Elo"
+      : turn + " to move";
+    if (hint === "move") return [title, showMove(p.moves[index])];
+    if (hint === "idea") return [title, clue(game, p.moves[index])];
+    return [
+      title,
+      index > 1 ? "Keep going. Find the next move." : "Find the best move.",
+    ];
+  }
+  const [title, subtitle] = feedbackText();
+  const stepHint = hint === "move" ? p.moves[index].slice(0, 4) : "";
+  const resultTitle = practice
+    ? "Practice complete"
+    : failed
+      ? "Puzzle failed"
+      : profile.xp >= lapXP && profile.xp - gain < lapXP
+        ? "Level " + maxLevel + " reached!"
+        : unlocked
+          ? worlds[location.world][0] + " unlocked!"
+          : "Puzzle solved!";
+  const reward = practice
+    ? "Unrated retry · No rewards"
+    : result
+      ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo · +${result.points} points · +${result.xp} XP`
+      : "";
   return (
     <main
       className={map ? "mapPage" : "app " + prefs.theme}
@@ -349,14 +378,24 @@ export default function Home() {
           pawnFilter={pawn?.filter}
           xp={profile.xp}
           gain={gain}
-          title={won ? title : "Your journey"}
+          title={ended ? resultTitle : "Your journey"}
+          placement={
+            ended && !practice && played <= placementSize
+              ? placing
+                ? `Placement ${played} of ${placementSize}`
+                : `Estimated puzzle Elo · ${profile.rating.toLocaleString("en-US")}`
+              : undefined
+          }
+          retry={
+            ended ? () => transition(() => next(retry(profile, p))) : undefined
+          }
           reward={
-            won
-              ? subtitle
+            ended
+              ? reward
               : worlds[location.world][0] + " · Stage " + (location.stage + 1)
           }
           next={() =>
-            transition(won ? () => next(profile) : () => setPhase("start"))
+            transition(ended ? () => next(profile) : () => setPhase("start"))
           }
           stats={() => show("Stats")}
         />
@@ -405,8 +444,10 @@ export default function Home() {
                 <span title="Puzzle Elo">
                   <Trophy color="#ffcd54" fill="#e5a52d" />
                   <span>
-                    {profile.rating.toLocaleString("en-US")}
-                    <small>Elo</small>
+                    {placing
+                      ? played + "/" + placementSize
+                      : profile.rating.toLocaleString("en-US")}
+                    <small>{placing ? "Placement" : "Elo"}</small>
                   </span>
                 </span>
                 <span title="Points">
@@ -430,9 +471,11 @@ export default function Home() {
             <section className="console">
               <div className="training">
                 <span>
-                  {start
-                    ? "Chess puzzles"
-                    : "#" + p.id + " · " + p.rating + " Elo"}
+                  {practice
+                    ? "Unrated retry"
+                    : start
+                      ? "Chess puzzles"
+                      : "#" + p.id + " · " + p.rating + " Elo"}
                 </span>
                 <span>
                   {start ? (
@@ -446,12 +489,14 @@ export default function Home() {
               </div>
 
               <div className="feedback" ref={panel} aria-live="polite">
-                <span className={"turnDisc " + (missed ? "miss" : "")}>
+                <span
+                  className={"turnDisc " + (missed || failed ? "miss" : "")}
+                >
                   {start ? (
                     <Star fill="#ffcd54" color="#ffcd54" />
                   ) : analyzing ? (
                     <LoaderCircle className="motion-safe:animate-spin" />
-                  ) : missed ? (
+                  ) : missed || failed ? (
                     <X />
                   ) : (
                     <Piece type="p" color={black ? "b" : "w"} />
@@ -487,7 +532,7 @@ export default function Home() {
               ) : (
                 <button
                   className="primary"
-                  disabled={!ready || busy || hint === "piece"}
+                  disabled={!ready || busy || hint === "move"}
                   onClick={giveHint}
                 >
                   <Lightbulb />
@@ -590,12 +635,12 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress and purchases save on this device. Each mistake costs
-                Elo immediately. After two hints, Pass moves to the next puzzle
-                without points, XP or an extra Elo penalty. Solve within 15
-                seconds per move for full rewards. Take longer and you still
-                earn points and XP. Spend points in the Shop to customize your
-                board and map pawn.
+                Progress and purchases save on this device. Five rated puzzles
+                estimate your puzzle Elo. A mistake, hint or pass fails the
+                puzzle, resets your streak and costs Elo once. The second hint
+                shows the move and unlocks Pass. Clean solves earn points and
+                XP. Retry from the result screen to practice without changing
+                your scores.
               </p>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
