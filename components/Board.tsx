@@ -7,7 +7,7 @@ type Props = {
   game: Chess;
   finishing: boolean;
   landed: () => void;
-  blank: boolean;
+
   flip: boolean;
   disabled: boolean;
   hint: string;
@@ -23,11 +23,119 @@ const names = {
   r: "rook",
   n: "knight",
 };
+// Match the same square first, then the nearest unused piece of the same
+// color and type. Missing material leaves the board and promotions enter
+// from the back rank. Coordinates are screen-relative for black and flips.
+function arrange(
+  root: HTMLElement,
+  from: Chess | undefined,
+  to: Chess,
+  oldFlip: boolean,
+  flip: boolean,
+  done: () => void,
+) {
+  const remaining =
+    from
+      ?.board()
+      .flat()
+      .filter((p) => p !== null) ?? [];
+  const targets = to
+    .board()
+    .flat()
+    .filter((p) => p !== null);
+  const point = (sq: string, reversed: boolean) => {
+    const x = sq.charCodeAt(0) - 97,
+      y = 8 - Number(sq[1]);
+    return reversed ? [7 - x, 7 - y] : [x, y];
+  };
+  const motions: Animation[] = [];
+  const outgoing: HTMLElement[] = [];
+  // Reserve stationary pieces before assigning the others.
+  targets.sort((a, b) => Number(same(b)) - Number(same(a)));
+  function same(p: (typeof targets)[number]) {
+    const old = from?.get(p.square);
+    return old?.type === p.type && old.color === p.color;
+  }
+  for (const piece of targets) {
+    const [x, y] = point(piece.square, flip);
+    let best = -1,
+      distance = Infinity;
+    remaining.forEach((old, i) => {
+      if (old.type !== piece.type || old.color !== piece.color) return;
+      const [a, b] = point(old.square, flip);
+      const d = Math.hypot(a - x, b - y);
+      if (d < distance) {
+        distance = d;
+        best = i;
+      }
+    });
+    const [a, b] =
+      best >= 0
+        ? point(remaining.splice(best, 1)[0].square, oldFlip)
+        : [x, y < 4 ? -1 : 8];
+    if (a === x && b === y) continue;
+    const img = root.querySelector<HTMLImageElement>(
+      `[data-square="${piece.square}"] img`,
+    )!;
+    motions.push(
+      img.animate(
+        [
+          {
+            transform: `translate(${100 * (a - x)}%,${100 * (b - y)}%) scale(.96)`,
+            opacity: best >= 0 ? 1 : 0,
+          },
+          { transform: "translate(0,0) scale(1.05)", opacity: 1, offset: 0.82 },
+          { transform: "none", opacity: 1 },
+        ],
+        {
+          duration: from ? 530 : 380,
+          delay: Math.abs(x - 3.5) * 24,
+          fill: "backwards",
+          easing: "cubic-bezier(.25,.7,.3,1)",
+        },
+      ),
+    );
+  }
+  for (const piece of remaining) {
+    const [x, y] = point(piece.square, oldFlip);
+    const ghost = new Image();
+    ghost.alt = "";
+    ghost.src = `/merida/${piece.color}${piece.type.toUpperCase()}.svg`;
+    ghost.className = "departing";
+    ghost.style.left = x * 12.5 + "%";
+    ghost.style.top = y * 12.5 + "%";
+    root.appendChild(ghost);
+    outgoing.push(ghost);
+    motions.push(
+      ghost.animate(
+        [
+          { transform: "none", opacity: 1 },
+          {
+            transform: `translateY(${y < 4 ? -120 : 120}%) scale(.55)`,
+            opacity: 0,
+          },
+        ],
+        { duration: 300, fill: "forwards" },
+      ),
+    );
+  }
+  let active = true;
+  Promise.allSettled(motions.map((m) => m.finished)).then(() => {
+    outgoing.forEach((el) => el.remove());
+    if (active) done();
+  });
+  return () => {
+    active = false;
+    motions.forEach((m) => m.cancel());
+    outgoing.forEach((el) => el.remove());
+  };
+}
+
 export function Board({
   game,
   finishing,
   landed,
-  blank,
+
   flip,
   disabled,
   hint,
@@ -51,20 +159,24 @@ export function Board({
     if (d.image) d.image.style.transform = "";
     drag.current = null;
   }
-  const history = blank ? [] : game.history({ verbose: true });
+  const history = game.history({ verbose: true });
   const last = history.at(-1);
   const board = useRef<HTMLDivElement>(null);
-  const previous = useRef(history);
+  const previous = useRef<{ game: Chess; flip: boolean } | null>(null);
+  useLayoutEffect(
+    () => () => {
+      previous.current = null;
+    },
+    [],
+  );
   const drop = useRef<{ x: number; y: number } | null>(null);
 
-  // A position change is one move, or its inverse when retrying a miss.
+  // After setup, a position change is one move or the inverse of a miss.
   // Animating the destination image keeps the accessible board up to date.
   useLayoutEffect(() => {
     const before = previous.current;
-    previous.current = history;
-    const undo = before.length > history.length;
-    const move = undo ? before.at(-1) : last;
-    if (!move || !before.length) return;
+    previous.current = { game, flip };
+
     const root = board.current!;
     const dropped = drop.current;
     drop.current = null;
@@ -72,6 +184,19 @@ export function Board({
       queueMicrotask(landed);
       return;
     }
+    if (!before || !history.length || before.flip !== flip) {
+      return arrange(
+        root,
+        before?.game,
+        game,
+        before?.flip ?? flip,
+        flip,
+        landed,
+      );
+    }
+    const oldMoves = before.game.history({ verbose: true });
+    const undo = oldMoves.length > history.length;
+    const move = (undo ? oldMoves.at(-1) : last)!;
     const animations: Animation[] = [];
     function slide(from: string, to: string, dragOffset = { x: 0, y: 0 }) {
       if (undo) [from, to] = [to, from];
@@ -151,7 +276,7 @@ export function Board({
       active = false;
       animations.forEach((a) => a.cancel());
     };
-  }, [game, blank]);
+  }, [game, flip]);
   const squares = Array.from(
     { length: 64 },
     (_, i) => ("abcdefgh"[i % 8] + (8 - Math.floor(i / 8))) as Square,
@@ -176,7 +301,7 @@ export function Board({
   return (
     <div ref={board} className="board" aria-label="Chessboard">
       {squares.map((s, i) => {
-        const piece = blank ? undefined : game.get(s);
+        const piece = game.get(s);
         const marked = last?.from === s || last?.to === s;
         const target = targets.some((m) => m.to === s);
         return (

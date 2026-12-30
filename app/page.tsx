@@ -31,14 +31,38 @@ import {
   position,
   finish,
   assist,
+  clock,
+  elapsedMs,
+  type Profile,
 } from "../lib/game";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
+import { Shop } from "../components/Shop";
+import { purchase, boards, pawns, type Item } from "../lib/shop";
+const homePosition = new Chess();
+
+function Timer({ profile }: { profile: Profile }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!profile.attempt?.since) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [profile.attempt?.since]);
+  const seconds = Math.floor(elapsedMs(profile, now) / 1000);
+  return (
+    <time aria-label="Solving time">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </time>
+  );
+}
 
 const defaults = { sound: true, coords: true, theme: "Forest" };
-type Modal = "" | "Stats" | "Settings";
+type Modal = "" | "Shop" | "Stats" | "Settings";
 type Phase =
   | "start"
+  | "deal"
+  | "setup"
+  | "opening"
   | "map"
   | "play"
   | "reply"
@@ -102,23 +126,27 @@ export default function Home() {
 
   const [ready, setReady] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const start = phase === "start";
+  const dealing = start || phase === "deal";
+  const setup = phase === "deal" || phase === "setup" || phase === "opening";
   const game = useMemo(() => {
+    if (dealing) return homePosition;
     const g = position(p, index);
     if (wrong) g.move(wrong);
     return g;
-  }, [index, p, wrong]);
+  }, [index, p, wrong, dealing]);
   const black = p.fen.split(" ")[1] === "w";
   const won = phase === "won",
     analyzing = phase === "thinking";
   const finishing = phase === "finishing";
   const replying = phase === "reply" || phase === "responding";
-  const busy = analyzing || replying || finishing;
+  const busy = setup || analyzing || replying || finishing;
   const result = profile.history.at(-1);
   const missed = phase === "mistake" || phase === "thinking";
   useEffect(() => {
     try {
       const s = loadProfile(localStorage.getItem(key));
-      setProfile(s);
+      setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
       setPuzzle(match(s));
       const options = JSON.parse(
         localStorage.getItem(key + ".settings") || "{}",
@@ -153,7 +181,6 @@ export default function Home() {
       };
     }
   }, [phase, p]);
-  const start = phase === "start";
   const map = won || phase === "map";
   const location = progress(profile.xp);
   const gain = won ? (result?.xp ?? 0) : 0;
@@ -167,8 +194,8 @@ export default function Home() {
           : "smooth",
       });
     setPuzzle(match(profile));
-    setIndex(1);
-    setPhase("play");
+    setIndex(0);
+    setPhase(won ? "deal" : "setup");
     setHint("");
     setWrong("");
     flip(false);
@@ -176,6 +203,7 @@ export default function Home() {
   async function play(uci: string) {
     if (phase !== "play") return;
 
+    const paused = clock(profile, p, false, Date.now());
     const test = position(p, index);
     test.move(uci);
     setHint("");
@@ -184,13 +212,13 @@ export default function Home() {
       setWrong(uci);
       setPhase("thinking");
       // Record the miss even if the tab closes while Stockfish is loading.
-      setProfile(assist(profile, p));
-      let creditProfile = assist(profile, p);
+      let creditProfile = assist(paused, p);
+      setProfile(creditProfile);
       try {
         const verdict = await judge(game.fen(), uci, p.moves[index]);
         setFeedback(verdict.text);
         creditProfile = {
-          ...assist(profile, p, verdict.credit),
+          ...assist(paused, p, verdict.credit),
           engineChecks: (profile.engineChecks ?? 0) + 1,
           closeMoves: (profile.closeMoves ?? 0) + Number(verdict.credit > 0),
           evaluation: verdict.evaluation,
@@ -205,9 +233,10 @@ export default function Home() {
     if (index === p.moves.length - 1 || test.isCheckmate()) {
       if (uci === p.moves[index]) setIndex(index + 1);
       else setWrong(uci);
-      setProfile(finish(profile, p));
+      setProfile(finish(paused, p));
       setPhase("finishing");
     } else {
+      setProfile(paused);
       setPhase("reply");
       setIndex(index + 1);
       await wait(480);
@@ -218,58 +247,96 @@ export default function Home() {
   }
   function landed() {
     if (finishing && prefs.sound) tick(true);
-    if (phase === "responding") setPhase("play");
+    if (phase === "deal") setPhase("setup");
+    if (phase === "setup") {
+      setIndex(1);
+      setPhase("opening");
+    }
+    if (phase === "responding" || phase === "opening") {
+      const now = Date.now();
+      setProfile((s) => clock(s, p, true, now));
+      setPhase("play");
+    }
     if (finishing) transition(() => setPhase("won"));
   }
   function giveHint() {
     if (phase !== "play") return;
-    setProfile(assist(profile, p));
+    setProfile(assist(profile, p, 0, true));
     setHint(hint ? "piece" : "idea");
   }
+  function choose(item: Item | "Pine") {
+    if (item === "Pine") {
+      setProfile({ ...profile, pawn: undefined });
+      return;
+    }
+    const updated = purchase(profile, item);
+    if (!updated.owned?.includes(item)) return;
+    if (item in boards) {
+      setProfile(updated);
+      setPrefs({ ...prefs, theme: item });
+    } else setProfile({ ...updated, pawn: item });
+  }
+  const skin = boards[prefs.theme as keyof typeof boards];
+  const pawn = pawns[profile.pawn as keyof typeof pawns];
   const turn = black ? "Black" : "White";
   const title = start
     ? "Ready to play?"
-    : finishing
-      ? game.isCheckmate()
-        ? "Checkmate!"
-        : "Solved!"
-      : won
-        ? profile.xp >= lapXP && profile.xp - gain < lapXP
-          ? "Level " + maxLevel + " reached!"
-          : unlocked
-            ? worlds[location.world][0] + " unlocked!"
-            : "Puzzle solved!"
-        : analyzing
-          ? "Checking your move…"
-          : missed
-            ? "Try again"
-            : replying
-              ? "Good move!"
-              : turn + " to move";
+    : setup
+      ? "Setting up…"
+      : finishing
+        ? game.isCheckmate()
+          ? "Checkmate!"
+          : "Solved!"
+        : won
+          ? profile.xp >= lapXP && profile.xp - gain < lapXP
+            ? "Level " + maxLevel + " reached!"
+            : unlocked
+              ? worlds[location.world][0] + " unlocked!"
+              : "Puzzle solved!"
+          : analyzing
+            ? "Checking your move…"
+            : missed
+              ? "Try again · " + profile.penalty + " Elo"
+              : replying
+                ? "Good move!"
+                : turn + " to move";
   const subtitle = start
-    ? "Start a puzzle to set up the board."
-    : finishing
-      ? "Well played!"
-      : won && result
-        ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
-        : analyzing
-          ? "Stockfish is analyzing locally."
-          : missed
-            ? feedback
-            : replying
-              ? "Watch for the reply."
-              : hint === "piece"
-                ? "Find the move for the highlighted piece."
-                : hint
-                  ? clue(game, p.moves[index])
-                  : index > 1
-                    ? "Keep going. Find the next move."
-                    : "Find the best move.";
+    ? "Start a puzzle to test your tactics."
+    : setup
+      ? "Watch the opening move."
+      : finishing
+        ? "Well played!"
+        : won && result
+          ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo  ·  +${result.points} points  ·  +${result.xp} XP`
+          : analyzing
+            ? "Stockfish is analyzing locally."
+            : missed
+              ? feedback
+              : replying
+                ? "Watch for the reply."
+                : hint === "piece"
+                  ? "Find the move for the highlighted piece."
+                  : hint
+                    ? clue(game, p.moves[index])
+                    : index > 1
+                      ? "Keep going. Find the next move."
+                      : "Find the best move.";
   const stepHint = hint === "piece" ? p.moves[index].slice(0, 2) : "";
   return (
-    <main className={map ? "mapPage" : "app " + prefs.theme}>
+    <main
+      className={map ? "mapPage" : "app " + prefs.theme}
+      style={
+        skin
+          ? ({
+              "--light": skin.light,
+              "--dark": skin.dark,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
       {map ? (
         <Journey
+          pawnFilter={pawn?.filter}
           xp={profile.xp}
           gain={gain}
           title={won ? title : "Your journey"}
@@ -284,12 +351,10 @@ export default function Home() {
       ) : (
         <>
           <Board
-            key={p.id}
             finishing={finishing}
             landed={landed}
             game={game}
-            blank={start}
-            flip={!start && black !== invert}
+            flip={!dealing && black !== invert}
             disabled={!ready || phase !== "play"}
             hint={stepHint}
             bad={missed ? wrong.slice(2, 4) : ""}
@@ -356,7 +421,7 @@ export default function Home() {
                     className="primary"
                     disabled={busy}
                     onClick={() => {
-                      setPhase("play");
+                      setPhase("responding");
                       setWrong("");
                     }}
                   >
@@ -410,8 +475,22 @@ export default function Home() {
             </section>
             <div className="training">
               <span>
-                <Cpu size={16} /> Stockfish 18
+                {start ? (
+                  <>
+                    <Cpu size={16} /> Stockfish 18
+                  </>
+                ) : (
+                  <Timer profile={profile} />
+                )}
               </span>
+              <button
+                className="shopLink"
+                disabled={!ready || busy}
+                onClick={() => show("Shop")}
+              >
+                <Gem size={16} />
+                Shop
+              </button>
               <span>
                 <Star fill="currentColor" size={15} />
                 {profile.xp} XP
@@ -422,6 +501,9 @@ export default function Home() {
       )}
       {modal && (
         <Dialog key={modal} label={modal} close={() => show("")}>
+          {modal === "Shop" && (
+            <Shop s={profile} theme={prefs.theme} choose={choose} />
+          )}
           {modal === "Stats" && (
             <>
               <Stats s={profile} />
@@ -445,7 +527,14 @@ export default function Home() {
                     setPrefs({ ...prefs, theme: e.target.value })
                   }
                 >
-                  {["Forest", "Ocean", "Walnut"].map((t) => (
+                  {[
+                    "Forest",
+                    "Ocean",
+                    "Walnut",
+                    ...Object.keys(boards).filter((t) =>
+                      profile.owned?.includes(t),
+                    ),
+                  ].map((t) => (
                     <option key={t}>{t}</option>
                   ))}
                 </select>
@@ -467,11 +556,11 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress saves on this device. Using a hint ends your streak and
-                reduces your Elo. Assisted solves still earn 25 points and 10
-                XP. A clean solve earns 25 XP. Squares cost 25 XP in Pinecrest
-                and 5 XP more in each new world. Every four squares earn a
-                level, up to level 76.
+                Progress and purchases save on this device. Each mistake costs
+                Elo immediately. Hints end a clean attempt. Solve within 15
+                seconds per move for full rewards. Take longer and you still
+                earn points and XP. Spend points in the Shop to customize your
+                board and map pawn.
               </p>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">

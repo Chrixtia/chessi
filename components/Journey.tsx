@@ -31,6 +31,7 @@ const scrollPosition = (step: number) => (end - step) * stride;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Journey({
+  pawnFilter,
   xp,
   gain,
   title,
@@ -38,6 +39,7 @@ export function Journey({
   next,
   stats,
 }: {
+  pawnFilter?: string;
   xp: number;
   gain: number;
   title: string;
@@ -189,6 +191,9 @@ export function Journey({
                   <div
                     className="walker"
                     style={{
+                      filter: pawnFilter
+                        ? pawnFilter + " drop-shadow(0 1cqw .4cqw #492d0959)"
+                        : undefined,
                       left: from.x + (to.x - from.x) * jump + "%",
                       top: from.y + (to.y - from.y) * jump - arc * 12 + "%",
                       width: 19 * to.scale + "%",
