@@ -19,6 +19,7 @@ import {
   Flame,
   Star,
 } from "lucide-react";
+import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
 import { Board } from "../components/Board";
 import Piece from "../components/Piece";
 import { EloChange, RatingProgress, Rewards } from "../components/ScoreChange";
@@ -45,7 +46,13 @@ import { sound, soundForControl, setSoundEnabled } from "../lib/sound";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
 import { Shop } from "../components/Shop";
-import { purchase, boards, pawns, type Item } from "../lib/shop";
+import {
+  purchase,
+  boards,
+  pawnStyle,
+  pieceSets,
+  type Style,
+} from "../lib/shop";
 const homePosition = new Chess();
 
 function Timer({ profile }: { profile: Profile }) {
@@ -112,6 +119,7 @@ function transition(change: () => void) {
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
+  const year = useNewYear();
   const [profile, setProfile] = useState(initial);
   const [p, setPuzzle] = useState(() => match(initial));
   const [prefs, setPrefs] = useState(defaults);
@@ -240,6 +248,7 @@ export default function Home() {
       } catch {
         setFeedback("Analysis unavailable. Retry or ask for a hint.");
       }
+      sound("verdict");
       setPhase("mistake");
       return;
     }
@@ -261,8 +270,11 @@ export default function Home() {
     }
   }
   function landed() {
-    if (finishing && !failed) sound("solve");
-    if (phase === "deal") setPhase("setup");
+    if (finishing) sound(failed ? "pass" : "solve");
+    if (phase === "deal") {
+      sound("deal");
+      setPhase("setup");
+    }
     if (phase === "setup") {
       setIndex(1);
       setPhase("opening");
@@ -300,25 +312,25 @@ export default function Home() {
     setProfile(hinted);
     setHint(profile.attempt?.hints ? "move" : "idea");
   }
-  function choose(item: Item | "Pine") {
-    if (item === "Pine") {
-      setProfile({ ...profile, pawn: undefined });
-      return;
-    }
+  function choose(item: Style) {
+    if (item === "Pine") return setProfile({ ...profile, pawn: undefined });
+    if (item === "Merida") return setProfile({ ...profile, pieces: undefined });
+    if (item === "Forest") return setPrefs({ ...prefs, theme: item });
     const updated = purchase(profile, item);
     if (!updated.owned?.includes(item)) return;
     if (item in boards) {
       setProfile(updated);
       setPrefs({ ...prefs, theme: item });
-    } else setProfile({ ...updated, pawn: item });
+    } else if (item in pieceSets) setProfile({ ...updated, pieces: item });
+    else setProfile({ ...updated, pawn: item });
   }
   const skin = boards[prefs.theme as keyof typeof boards];
-  const pawn = pawns[profile.pawn as keyof typeof pawns];
+  const pawn = pawnStyle(profile.pawn);
   const turn = black ? "Black" : "White";
   function feedbackText(): [string, string] {
     if (start)
       return [
-        "Ready to play?",
+        year ? "Happy New Year!" : "Ready to play?",
         practice
           ? "Resume your unrated retry."
           : placing
@@ -363,6 +375,7 @@ export default function Home() {
       );
   return (
     <main
+      data-year={year ?? undefined}
       onClickCapture={(e) => soundForControl(e.target)}
       className={map ? "mapPage" : "app " + prefs.theme}
       style={
@@ -376,7 +389,9 @@ export default function Home() {
     >
       {map ? (
         <Journey
-          pawnFilter={pawn?.filter}
+          celebrate={!!year}
+          pawnFilter={pawn.filter}
+          pawnSrc={pawn.src}
           xp={profile.xp}
           gain={gain}
           title={ended ? resultTitle : "Your journey"}
@@ -406,12 +421,15 @@ export default function Home() {
         />
       ) : (
         <>
+          {year && start && <Fireworks map={false} />}
           <header className="identity">
             <h1>
               <img src="/icon.svg" alt="" />
               Chessi
             </h1>
+            {year && <NewYearBadge year={year} />}
             <button
+              data-sound="open"
               className="shopLink"
               disabled={!ready || busy}
               onClick={() => show("Shop")}
@@ -421,6 +439,7 @@ export default function Home() {
             </button>
             <button
               className="tool"
+              data-sound="open"
               aria-label="Settings"
               title="Settings"
               onClick={() => show("Settings")}
@@ -429,6 +448,7 @@ export default function Home() {
             </button>
           </header>
           <Board
+            set={profile.pieces}
             finishing={finishing}
             landed={landed}
             game={game}
@@ -442,6 +462,7 @@ export default function Home() {
           <aside>
             <section className="player">
               <button
+                data-sound="open"
                 className="scoreButton"
                 aria-label="Statistics"
                 onClick={() => show("Stats")}
@@ -516,7 +537,11 @@ export default function Home() {
                   ) : hint ? (
                     <Lightbulb />
                   ) : (
-                    <Piece type="p" color={black ? "b" : "w"} />
+                    <Piece
+                      set={profile.pieces}
+                      type="p"
+                      color={black ? "b" : "w"}
+                    />
                   )}
                 </span>
                 <div>
@@ -585,6 +610,7 @@ export default function Home() {
               {start ? (
                 <button
                   className="tool"
+                  data-sound="travel"
                   aria-label="Explore maps"
                   title="Explore maps"
                   onClick={() => transition(() => setPhase("map"))}

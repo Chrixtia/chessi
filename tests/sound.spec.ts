@@ -76,3 +76,32 @@ test("unavailable audio never blocks a move or a result", async ({ page }) => {
       .click({ timeout: 7000 });
   await expect(page.getByRole("button", { name: "Next puzzle" })).toBeEnabled();
 });
+
+test("board impacts and map animations generate their own local effects", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      document.documentElement.dataset.cues =
+        (document.documentElement.dataset.cues ?? "") +
+        Math.round(this.frequency.value) +
+        ",";
+      start.call(this, when);
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  for (const square of ["f3", "f7", "f7", "d7"])
+    await page
+      .locator('[data-square="' + square + '"]')
+      .click({ timeout: 10000 });
+  await expect(page.getByRole("button", { name: "Next puzzle" })).toBeEnabled();
+  const sounds = () =>
+    page.evaluate(
+      () => document.documentElement.dataset.cues?.split(",").map(Number) ?? [],
+    );
+  await expect
+    .poll(sounds)
+    .toEqual(expect.arrayContaining([180, 156, 340, 410, 950]));
+});

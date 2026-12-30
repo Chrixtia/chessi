@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+import { initial, finish, match, assist } from "../lib/game";
+
+function controls(page: Page) {
+  return {
+    button: (name: string) => page.getByRole("button", { name, exact: true }),
+    async capture(name: string) {
+      if (!process.env.SNAPSHOTS) return;
+      await page.waitForTimeout(500);
+      await page.screenshot({
+        path:
+          process.env.SNAPSHOTS +
+          "/" +
+          test.info().project.name +
+          "/" +
+          name +
+          ".png",
+        fullPage: true,
+      });
+    },
+  };
+}
+test("shop previews, equipped pieces, board and pawn survive reload", async ({
+  page,
+}) => {
+  const { button, capture } = controls(page);
+  await page.goto("/");
+  await expect(button("Shop")).toBeEnabled();
+  await page.evaluate(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, points: 450 },
+  );
+  await page.reload();
+  await button("Shop").click();
+  await expect(page.locator(".shopItem")).toHaveCount(22);
+  await page
+    .locator(".shopItem img")
+    .evaluateAll((images) =>
+      Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
+    );
+  await capture("30-shop");
+  await button("Buy Regal for 160 gems").click();
+  await button("Map pawns").click();
+  await capture("31-pawns");
+  await button("Buy Fox for 40 gems").click();
+  await button("Boards").click();
+  await capture("32-boards");
+  await button("Buy Lagoon for 20 gems").click();
+  await expect(page.getByRole("status")).toHaveText("230 gems available");
+  await page.reload();
+  await expect(page.locator('.board img[src^="/pieces/regal/"]')).toHaveCount(
+    32,
+  );
+  await expect(page.locator(".board .light").first()).toHaveCSS(
+    "background-color",
+    "rgb(220, 255, 239)",
+  );
+  await capture("33-regal");
+  await button("Explore maps").click();
+  await expect(page.locator(".walker")).toHaveCSS(
+    "background-image",
+    /fox.webp/,
+  );
+  await capture("34-fox");
+  await button("Back to start").click();
+  await button("Shop").click();
+  await button("Equip Merida").click();
+  await button("Equip Regal").click();
+  await expect(page.getByRole("status")).toHaveText("230 gems available");
+  await button("Close").click();
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/pieces/regal/wP.svg",
+  );
+});
+
+test("arrow gestures and hint arrows respect board orientation", async ({
+  page,
+}) => {
+  const { button, capture } = controls(page);
+  await page.goto("/");
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
+  async function point(s: string) {
+    const box = (await page
+      .locator('[data-square="' + s + '"]')
+      .boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  }
+  await point("f5");
+  await page.mouse.down({ button: "right" });
+  await point("g7");
+  await page.mouse.up({ button: "right" });
+  await expect(page.locator(".moveArrow g path").first()).toHaveAttribute(
+    "d",
+    "M5.5 3.5 L5.5 1.5 L6.14 1.5",
+  );
+  await capture("35-knight");
+  await page.locator('[data-square="d3"]').click();
+  await expect(page.locator(".moveArrow")).toHaveCount(0);
+  await button("Hint").click();
+  await button("Hint").click();
+  await expect(page.locator(".moveArrow g path").first()).toHaveAttribute(
+    "d",
+    /^M5.5 5.5 /,
+  );
+  await button("Flip board").click();
+  await expect(page.locator(".moveArrow g path").first()).toHaveAttribute(
+    "d",
+    /^M2.5 2.5 /,
+  );
+  await capture("36-flipped");
+});
+
+test("the graph exposes actual Elo values and supports keyboard inspection", async ({
+  page,
+}) => {
+  let s = initial;
+  for (let i = 0; i < 22; i++) {
+    const p = match(s);
+    s = finish([1, 4, 6, 7, 10, 13, 14, 19].includes(i) ? assist(s, p) : s, p);
+  }
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    s,
+  );
+  const { button, capture } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await button("Statistics").click();
+  const slider = page.getByRole("slider");
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    "Puzzle 22, " + s.rating + " Elo",
+  );
+  await capture("37-statistics");
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Puzzle 5,/);
+});
+
+test("New Year theme expires on a live tab", async ({ page }) => {
+  const { button, capture } = controls(page);
+  await page.clock.install({ time: new Date("2027-01-07T23:59:00") });
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await expect(page.locator(".yearBadge")).toContainText("2027");
+  await page.clock.fastForward(2000);
+  await capture("38-new-year");
+  await page.clock.fastForward(61000);
+  await expect(page.locator(".yearBadge,.fireworks")).toHaveCount(0);
+  await capture("39-standard");
+});
+test("large map buffers shrink only during camera motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { button } = controls(page);
+  await page.goto("/");
+  await button("Explore maps").click();
+  const canvas = page.locator(".landscape canvas");
+  await expect(canvas).toHaveAttribute("width", "900");
+  await page.locator(".scrollMap").evaluate((el) => el.scrollBy(0, -180));
+  await expect(canvas).toHaveAttribute("width", "540");
+  await expect(canvas).toHaveAttribute("width", "900");
+});
