@@ -29,7 +29,7 @@ export function Scores({ s }: { s: Profile }) {
       <div>
         <Gem color="#71d5ff" fill="#328fdb" />
         <span>
-          <small>Points</small>
+          <small>Gems</small>
           <b>{s.points.toLocaleString("en-US")}</b>
         </span>
       </div>
@@ -146,11 +146,11 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        Your first five rated puzzles estimate your puzzle Elo. Beating harder
-        puzzles gains more and failing them costs less. A mistake, hint or pass
-        counts as one loss. Stockfish feedback and time never change Elo. Clean
-        solves earn full rewards within 15 seconds per move. Slower solves earn
-        at least 60% of those rewards. Retries are unrated.
+        Your first five rated puzzles estimate your puzzle Elo. Rated puzzles
+        change Elo by 2–7, down to 100. Harder puzzles give larger gains and
+        smaller losses. A mistake, hint or pass counts as one loss. Stockfish
+        feedback and time never change Elo. Clean solves earn 3–5 gems plus XP.
+        Aim for 15 seconds per move for full rewards. Retries are unrated.
       </p>
     </>
   );

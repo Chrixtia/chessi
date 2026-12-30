@@ -41,6 +41,7 @@ import {
   elapsedMs,
   type Profile,
 } from "../lib/game";
+import { sound, soundForControl, setSoundEnabled } from "../lib/sound";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
 import { Shop } from "../components/Shop";
@@ -110,22 +111,6 @@ function transition(change: () => void) {
   document.startViewTransition(() => flushSync(change));
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let audio: AudioContext | undefined;
-function tick(win = false) {
-  if (!window.AudioContext) return;
-  const a = (audio ??= new AudioContext());
-  for (const [i, f] of (win ? [523, 659, 784] : [270]).entries()) {
-    const osc = a.createOscillator(),
-      gain = a.createGain(),
-      time = a.currentTime + 0.09 * i;
-    osc.frequency.value = f;
-    gain.gain.setValueAtTime(0.08, time);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
-    osc.connect(gain).connect(a.destination);
-    osc.start(time);
-    osc.stop(time + 0.12);
-  }
-}
 export default function Home() {
   const [profile, setProfile] = useState(initial);
   const [p, setPuzzle] = useState(() => match(initial));
@@ -175,10 +160,13 @@ export default function Home() {
         localStorage.getItem(key + ".settings") || "{}",
       );
       setPrefs({ ...defaults, ...options });
+      setSoundEnabled(options?.sound ?? defaults.sound);
     } catch {
+      setSoundEnabled(defaults.sound);
       warn(true);
     }
     setReady(true);
+    return () => setSoundEnabled(false);
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -230,10 +218,10 @@ export default function Home() {
 
     const paused = clock(profile, p, false, Date.now());
     const test = position(p, index);
-    test.move(uci);
+    const move = test.move(uci);
     setHint("");
-    if (prefs.sound) tick();
     if (uci !== p.moves[index] && !test.isCheckmate()) {
+      sound("mistake");
       setWrong(uci);
       setPhase("thinking");
       // Record the miss even if the tab closes while Stockfish is loading.
@@ -255,6 +243,7 @@ export default function Home() {
       setPhase("mistake");
       return;
     }
+    sound(move.promotion ? "promote" : move.captured ? "capture" : "move");
     if (index === p.moves.length - 1 || test.isCheckmate()) {
       if (uci === p.moves[index]) setIndex(index + 1);
       else setWrong(uci);
@@ -268,15 +257,16 @@ export default function Home() {
       await wait(480);
       setIndex(index + 2);
       setPhase("responding");
-      if (prefs.sound) tick();
+      sound("reply");
     }
   }
   function landed() {
-    if (finishing && !failed && prefs.sound) tick(true);
+    if (finishing && !failed) sound("solve");
     if (phase === "deal") setPhase("setup");
     if (phase === "setup") {
       setIndex(1);
       setPhase("opening");
+      sound("reply");
     }
     if (phase === "responding" || phase === "opening") {
       const now = Date.now();
@@ -373,6 +363,7 @@ export default function Home() {
       );
   return (
     <main
+      onClickCapture={(e) => soundForControl(e.target)}
       className={map ? "mapPage" : "app " + prefs.theme}
       style={
         skin
@@ -464,11 +455,11 @@ export default function Home() {
                     <small>{placing ? "Placement" : "Elo"}</small>
                   </span>
                 </span>
-                <span title="Points">
+                <span title="Gems">
                   <Gem color="#81daff" fill="#358ad7" />
                   <span>
                     {profile.points.toLocaleString("en-US")}
-                    <small>Points</small>
+                    <small>Gems</small>
                   </span>
                 </span>
                 <span title="Streak">
@@ -539,6 +530,7 @@ export default function Home() {
                 <button
                   className="primary"
                   disabled={!ready}
+                  data-sound="start"
                   onClick={() => next(profile)}
                 >
                   <Play fill="currentColor" /> Start
@@ -547,6 +539,7 @@ export default function Home() {
                 <button
                   className="primary"
                   disabled={busy}
+                  data-sound="retry"
                   onClick={() => {
                     setPhase("responding");
                     setWrong("");
@@ -559,6 +552,7 @@ export default function Home() {
                 <button
                   className="primary"
                   disabled={!ready || busy || hint === "move"}
+                  data-sound={profile.attempt?.hints ? "reveal" : "hint"}
                   onClick={giveHint}
                   aria-label="Hint"
                   aria-describedby="hint-effect"
@@ -580,9 +574,10 @@ export default function Home() {
               {!start && canPass(profile, p) && (
                 <button
                   className="tool pass"
+                  data-sound="pass"
                   onClick={pass}
                   disabled={busy}
-                  title="Move to another puzzle without points or XP"
+                  title="Move to another puzzle without gems or XP"
                 >
                   <SkipForward /> Pass
                 </button>
@@ -603,6 +598,7 @@ export default function Home() {
                   aria-label="Flip board"
                   title="Flip board"
                   disabled={busy}
+                  data-sound="flip"
                   onClick={() => flip(!invert)}
                 >
                   <ArrowRightLeft className="rotate-90" />
@@ -640,9 +636,10 @@ export default function Home() {
                 Board theme
                 <select
                   value={prefs.theme}
-                  onChange={(e) =>
-                    setPrefs({ ...prefs, theme: e.target.value })
-                  }
+                  onChange={(e) => {
+                    sound("toggle");
+                    setPrefs({ ...prefs, theme: e.target.value });
+                  }}
                 >
                   {[
                     "Forest",
@@ -661,7 +658,10 @@ export default function Home() {
                 <input
                   type="checkbox"
                   checked={prefs.coords}
-                  onChange={() => setPrefs({ ...prefs, coords: !prefs.coords })}
+                  onChange={() => {
+                    sound("toggle");
+                    setPrefs({ ...prefs, coords: !prefs.coords });
+                  }}
                 />
               </label>
               <label>
@@ -669,16 +669,21 @@ export default function Home() {
                 <input
                   type="checkbox"
                   checked={prefs.sound}
-                  onChange={() => setPrefs({ ...prefs, sound: !prefs.sound })}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSoundEnabled(checked);
+                    if (checked) sound("toggle");
+                    setPrefs({ ...prefs, sound: checked });
+                  }}
                 />
               </label>
               <p className="muted">
                 Progress and purchases save on this device. Five rated puzzles
                 estimate your puzzle Elo. A mistake, hint or pass fails the
-                puzzle, resets your streak and costs Elo once. The second hint
-                shows the move and unlocks Pass. Clean solves earn points and
-                XP. Retry from the result screen to practice without changing
-                your scores.
+                puzzle, resets your streak and costs 2–7 Elo once, down to 100.
+                The second hint shows the move and unlocks Pass. Clean solves
+                earn 3–5 gems and XP. Retry from the result screen to practice
+                without changing your scores.
               </p>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">

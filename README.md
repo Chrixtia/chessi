@@ -33,15 +33,19 @@ Import this GitHub repository as a Next.js project with the repository root as t
 Choose **Start** and watch the opening move. Click or drag to play the best continuation. Chessi plays the opponent’s replies. An immediate alternative checkmate also wins.
 
 - The first wrong move or hint fails the puzzle immediately, resets the streak and charges one rating loss. You can keep practicing the line. Stockfish compares the move at depth 12 and gives feedback. A near miss, interrupted analysis or another mistake cannot change the result.
-- The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero points, XP and solves.
+- The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero gems, XP and solves.
 - Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play.
 - The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Reloading restarts the line while preserving the puzzle, clock, hint count, penalty and practice status. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
+
+### Sound effects
+
+**Settings → Sound effects** controls all sounds. The browser generates short effects locally for menus, purchases, selections, moves, captures, replies, promotions, hints, mistakes, retries, passes, solves and map navigation. Crossing a stage while scrolling plays a quiet tick, capped at one every 90 ms. Muting also stops active sounds and persists across reloads. Gameplay works without Web Audio.
 
 ### Five-puzzle placement and rating
 
 The first five rated results estimate local puzzle Elo. The first puzzle is a 989-rated mate in two. During placement, an unbroken winning streak targets puzzles 350 points above the provisional rating to test stronger players sooner. After a loss or after placement the target is the current estimate. Pick the closest unseen puzzle, cycling through all 1,000 before repeating. Existing history counts toward the five results.
 
-[Lichess treats a puzzle attempt as a rated game](https://database.lichess.org/#puzzles). Chessi adapts [Mark Glickman's original Glicko update, step 2](https://www.glicko.net/glicko/glicko.pdf) to the offline pack. Each rated attempt is one period. The pack supplies fixed puzzle ratings without uncertainty, so opponent deviation is zero. With player rating `R`, puzzle rating `P`, player deviation `RD` and clean solve score `S` (1 for clean, 0 for failure), use
+[Lichess treats a puzzle attempt as a rated game](https://database.lichess.org/#puzzles). Chessi adapts [Mark Glickman's original Glicko update, step 2](https://www.glicko.net/glicko/glicko.pdf) to the offline pack for placement. Each placement attempt is one period. The pack supplies fixed puzzle ratings without uncertainty, so opponent deviation is zero. With player rating `R`, puzzle rating `P`, player deviation `RD` and clean solve score `S` (1 for clean, 0 for failure), use
 
 ```text
 q = ln(10) / 400
@@ -51,11 +55,20 @@ change = q × V × (S − E)
 next RD = max(75, sqrt(V))
 ```
 
-Chessi starts at 1,000 with RD 350. The 75 floor keeps established updates near ±15 against equal puzzles. Older saves with history start at RD 75 and retain their rating subject to the floor. Changes round to whole points with minimum magnitude 1 and a rating floor of 100. There is no inactivity adjustment. Rating continues to adapt after placement. Rated results then show your previous and current Elo together whenever your rating changes. Five results give a rough estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
+Chessi starts at 1,000 with RD 350. The provisional Glicko estimate guides matchmaking during the five puzzles. After the fifth result it sets the initial rating. Five results give a rough local estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
+
+Each rated puzzle, including placement, records a change of **2–7 Elo**. The same formula uses the losing side's pre-puzzle win probability for both outcomes. During placement it uses the provisional estimate. After placement it uses the displayed rating.
+
+```text
+win   = +(2 + round(5 × (1 − E)))
+loss  = −(2 + round(5 × E))
+```
+
+An even match is worth 5 Elo in either direction. Overcoming a harder puzzle earns more, while failing it costs less. The 100 Elo floor can reduce a loss. A first hint or mistake charges the loss once. Further hints, passing and continuing the same failed puzzle never charge again. Older results keep their recorded values.
 
 ### Rewards and progression
 
-- Only clean solves earn points and XP. Start with 20 points plus one per previous consecutive clean solve (maximum bonus 10) and 25 XP. Multiply both by `1.5 − E` rounded to the nearest 0.05 and by the speed factor, then round to whole units. Points buy permanent board themes and map pawns. Purchases preserve rating, streak and XP.
+- Only clean solves earn **3–5 gems** and XP. Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to a base of 4 gems plus 0.1 per previous consecutive clean solve (up to 1 bonus gem), round to whole gems and limit the result to 3–5. Apply the same multiplier to 25 XP and round separately. Gems buy permanent board themes and map pawns. The saved `points` balance carries over unchanged.
 - Only the player's turns count toward a 15-second target per move. Menus count during a turn. Automatic replies and analysis pause the clock. Speed is 1 through the target, then `sqrt(target / elapsed seconds)` with a floor of 0.6. Time affects rewards only.
 - Each of the 15 worlds has 20 squares. Squares cost 25 XP in Pinecrest, increasing by 5 XP per world to 95 XP in Crown Citadel. Partial progress carries over. Every four squares grant one level. At level 76 (18,000 XP) the scenery repeats and accumulated rewards continue.
 - Statistics show the clean solve rate across all rated attempts, best streak, Stockfish checks, moves within 150 centipawns of the line and recent results. Older assisted and skipped entries remain readable.

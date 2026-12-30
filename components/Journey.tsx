@@ -20,6 +20,7 @@ import {
   ChartColumn,
   Gem,
 } from "lucide-react";
+import { sound } from "../lib/sound";
 import { gsap } from "gsap";
 import {
   progress,
@@ -97,7 +98,18 @@ export function Journey({
       tween.kill();
     };
   }, [current, hopping, crossing]);
+  const previousStep = useRef(current);
+  const lastTick = useRef(-Infinity);
   function scroll(step: number) {
+    const stage = Math.round(step);
+    if (previousStep.current !== stage) {
+      previousStep.current = stage;
+      const now = performance.now();
+      if (now - lastTick.current > 90) {
+        sound("step");
+        lastTick.current = now;
+      }
+    }
     select(undefined);
     if (step !== current && jump < 1) flight.current?.progress(1);
     roll.current?.kill();
@@ -132,6 +144,7 @@ export function Journey({
           { duration: 380, easing: "ease-out" },
         );
     }
+    previousStep.current = step;
     el.scrollTop = scrollPosition(step);
     if (jump < 1) flight.current?.progress(1);
   }
@@ -216,6 +229,7 @@ export function Journey({
                       "tile " +
                       (here || launch ? "here" : earned ? "earned" : "")
                     }
+                    data-sound={gate ? "travel" : "select"}
                     aria-label={label}
                     title={
                       gate ? "Travel to " + worlds[worldAt(step)][0] : undefined
@@ -295,6 +309,7 @@ export function Journey({
             <div className="mapTop">
               <div className="worldTitle">
                 <button
+                  data-sound="travel"
                   aria-label="Previous map"
                   onClick={() =>
                     travel(
@@ -312,6 +327,7 @@ export function Journey({
                   <h2 key={name}>{name}</h2>
                 </div>
                 <button
+                  data-sound="travel"
                   aria-label="Next map"
                   onClick={() => travel(nextWorld * stages)}
                 >
@@ -373,12 +389,17 @@ export function Journey({
                 </span>
               </div>
               <div className="controls">
-                <button className="primary" onClick={next}>
+                <button
+                  className="primary"
+                  data-sound={retry ? "start" : "close"}
+                  onClick={next}
+                >
                   {retry ? "Next puzzle" : "Back to start"} <ArrowRight />
                 </button>
                 {retry && (
                   <button
                     className="tool retry"
+                    data-sound="retry"
                     onClick={retry}
                     title="Replay without changing scores"
                   >
@@ -387,6 +408,7 @@ export function Journey({
                 )}
                 <button
                   className="tool"
+                  data-sound="travel"
                   aria-label="Find my pawn"
                   title="Find my pawn"
                   onClick={() => travel(current)}

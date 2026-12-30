@@ -94,8 +94,8 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await snap("04-continuation");
   await expect(square("f7")).toBeEnabled();
   await square("f7").dragTo(square("d7"));
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("+170 Elo");
-  await expect(page.locator(".mapCard")).toContainText("+20 points");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+4 Elo");
+  await expect(page.locator(".mapCard")).toContainText("+4 gems");
   await expect(page.locator(".mapCard")).toContainText("+25 XP");
   await expect(button("Stage 2 current")).toBeVisible();
   if (capture) {
@@ -225,7 +225,7 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
   await expect(page.locator(".mapCard")).not.toContainText("+0");
   await page.waitForTimeout(1300);
   await expect(button("Stage 1 current")).toBeVisible();
@@ -545,7 +545,7 @@ test("closing during engine analysis preserves the first miss", async ({
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(819);
+    .toBe(995);
   await snap("24-analysis");
   await page.reload();
   await expect
@@ -554,7 +554,7 @@ test("closing during engine analysis preserves the first miss", async ({
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(819);
+    .toBe(995);
   await ui(page).button("Start").click();
   await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
@@ -562,7 +562,7 @@ test("closing during engine analysis preserves the first miss", async ({
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
   await expect(page.locator(".mapCard")).not.toContainText("+0");
 });
 
@@ -656,7 +656,7 @@ test("opening formation moves pieces before the first turn", async ({
   await expect(square("f3")).toBeEnabled();
   expect(await motion).toEqual(["queen", "knight"]);
 });
-test("spend points on board and pawn styles and keep them after reload", async ({
+test("spend gems on board and pawn styles and keep them after reload", async ({
   page,
 }) => {
   const { button } = ui(page);
@@ -668,17 +668,17 @@ test("spend points on board and pawn styles and keep them after reload", async (
   );
   await page.reload();
   await button("Shop").click();
-  await expect(button("Buy Eclipse for 500 points")).toBeDisabled();
-  await button("Buy Aurora for 100 points").click();
+  await expect(button("Buy Eclipse for 500 gems")).toBeDisabled();
+  await button("Buy Aurora for 100 gems").click();
   await expect(button("Aurora equipped")).toBeDisabled();
-  await button("Buy Sapphire for 150 points").click();
-  await expect(page.getByRole("status")).toHaveText("0 points available");
+  await button("Buy Sapphire for 150 gems").click();
+  await expect(page.getByRole("status")).toHaveText("0 gems available");
   await page.reload();
   await expect(page.locator(".square.light").first()).toHaveCSS(
     "background-color",
     "rgb(205, 249, 239)",
   );
-  await expect(page.getByTitle("Points")).toHaveText("0Points");
+  await expect(page.getByTitle("Gems")).toHaveText("0Gems");
   await button("Explore maps").click();
   await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
 });
@@ -693,8 +693,8 @@ test("a longer solve keeps Elo but earns fewer points and XP on the same puzzle"
     new Date(await page.evaluate(() => Date.now() + 120000)),
   );
   await solve();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("+170 Elo");
-  await expect(page.locator(".mapCard")).toContainText("+12 points");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+4 Elo");
+  await expect(page.locator(".mapCard")).toContainText("+3 gems");
   await expect(page.locator(".mapCard")).toContainText("+15 XP");
 });
 
@@ -734,15 +734,15 @@ test("Pass appears after two hints and advances without a second penalty or a re
 }) => {
   const { start, button, square } = ui(page);
   await start();
-  await expect(button("Hint")).toHaveAccessibleDescription(/181 Elo/);
+  await expect(button("Hint")).toHaveAccessibleDescription(/5 Elo/);
   const pass = button("Pass");
   await expect(pass).toHaveCount(0);
   await button("Hint").click();
   await expect(pass).toHaveCount(0);
-  await expect(page.locator(".training .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".training .eloChange")).toHaveText("−5 Elo");
   await expect(button("Hint")).toHaveAccessibleDescription(/no further/i);
   await button("Hint").click();
-  await expect(page.locator(".training .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".training .eloChange")).toHaveText("−5 Elo");
   await expect(page.getByRole("heading", { name: "Best move" })).toBeVisible();
   await expect(pass).toBeEnabled();
   await expect
@@ -751,7 +751,7 @@ test("Pass appears after two hints and advances without a second penalty or a re
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(819);
+    .toBe(995);
   await square("f3").click();
   await expect(page.locator(".selected")).toHaveCount(1);
   await pass.click();
@@ -771,11 +771,11 @@ test("Pass appears after two hints and advances without a second penalty or a re
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(819);
+    .toBe(995);
   await button("Statistics").click();
   await expect(page.locator("summary")).toContainText("#slBiS");
   await expect(page.locator("summary")).toContainText("Failed (pass)");
-  await expect(page.locator("summary .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator("summary .eloChange")).toHaveText("−5 Elo");
   await expect(page.locator(".summary").first()).toContainText("Solved 0");
   await page.locator("summary").click();
   await expect(page.locator("details")).toContainText("No rewards");
