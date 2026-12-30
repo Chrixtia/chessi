@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { worlds } from "../lib/trail";
+import { stages, worlds } from "../lib/trail";
 
 // Orthographic projection in percentages of the landscape. Each point
 // rotates around the horizontal axis at a radius set by its distance from it.
@@ -16,23 +16,42 @@ export function tile(step: number, view: number) {
   return { x: 50 + x, y: surface(x, a), scale: Math.cos(a) };
 }
 
+// Keep the projection continuous across all 300 stages, including a lap
+// rollover. Rows either side of a border share one camera and horizon.
+export const worldAt = (step: number) =>
+  Math.floor(Math.max(0, step) / stages) % worlds.length;
+
+export function scenery(view: number) {
+  const world = worldAt(view);
+  const next = (world + 1) % worlds.length;
+  const blend = Math.max(0, (view % stages) - (stages - 1));
+  return { world, next, blend };
+}
+
 function paint(
   ctx: CanvasRenderingContext2D,
-  atlas: HTMLImageElement,
-  world: number,
+  atlases: Map<number, HTMLImageElement>,
   view: number,
 ) {
-  const [, , , light, dark] = worlds[world];
-  const size = atlas.naturalWidth;
   ctx.setTransform(ctx.canvas.width / 100, 0, 0, ctx.canvas.height / 100, 0, 0);
   ctx.clearRect(0, 0, 100, 100);
-  if (size) ctx.drawImage(atlas, 0, 0, size, size / 2, 0, 0, 100, 50);
+  const { world, next, blend } = scenery(view);
+  function sky(index: number, opacity: number) {
+    const atlas = atlases.get(index);
+    if (!atlas?.naturalWidth || opacity === 0) return;
+    const size = atlas.naturalWidth;
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(atlas, 0, 0, size, size / 2, 0, 0, 100, 50);
+    ctx.globalAlpha = 1;
+  }
+  sky(world, 1 - blend);
+  sky(next, blend);
 
   // Trace the curved edges of a latitude band, including the partial row
   // disappearing behind the crest. A solid base avoids subpixel seams.
   function edge(left: number, right: number, a: number) {
-    for (let i = 0; i <= 10; i++) {
-      const x = left + ((right - left) * i) / 10;
+    for (let i = 0; i <= 32; i++) {
+      const x = left + ((right - left) * i) / 32;
       ctx.lineTo(50 + x, surface(x, a));
     }
   }
@@ -40,14 +59,23 @@ function paint(
   ctx.beginPath();
   ctx.arc(50, centerY, radius, 0, 2 * Math.PI);
   ctx.clip();
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, 100, 100);
-  ctx.fillStyle = dark;
   const first = Math.floor(view) - 3;
   const last = Math.floor(view) + 6;
   for (let row = first; row <= last; row++) {
     const bottom = angle(row - 0.5, view);
     if (bottom >= horizon) break;
+    const [, , , light, dark] = worlds[worldAt(row)];
+    // Paint each incoming biome up to the rim. Its leading edge rolls
+    // down the sphere with its first stage, in either scroll direction.
+    if (row === first || worldAt(row) !== worldAt(row - 1)) {
+      ctx.beginPath();
+      edge(-50, 50, bottom);
+      ctx.lineTo(100, 0);
+      ctx.lineTo(0, 0);
+      ctx.fillStyle = light;
+      ctx.fill();
+    }
+    ctx.fillStyle = dark;
     const top = Math.min(horizon, angle(row + 0.5, view));
     for (let col = -3; col <= 3; col++) {
       if ((col + row) % 2) continue;
@@ -65,13 +93,16 @@ function paint(
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, 100, 100);
   ctx.restore();
-  if (!size) return;
 
   // Draw back to front. Trees emerge over the rim and lean outwards.
   for (let row = last; row >= first; row--) {
+    const biome = worldAt(row);
+    const atlas = atlases.get(biome);
+    if (!atlas?.naturalWidth) continue;
+    const size = atlas.naturalWidth;
     for (const side of [-1, 1]) {
       for (let lane = 0; lane < 3; lane++) {
-        const seed = row * 13 + lane * 7 + side * 5 + world;
+        const seed = row * 13 + lane * 7 + side * 5 + biome;
         const x = side * (27 + lane * 6 + 2.3 * Math.sin(seed));
         const a = angle(row + 0.43 * Math.cos(seed), view);
         if (a > horizon + 0.18 || a < -0.5) continue;
@@ -107,18 +138,34 @@ function paint(
   }
 }
 
-export function Globe({ world, view }: { world: number; view: number }) {
+export function Globe({ view }: { view: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const atlas = useRef<HTMLImageElement>(null);
-  const path = "/map/world-" + String(world + 1).padStart(2, "0") + ".webp";
+  const atlases = useRef(new Map<number, HTMLImageElement>());
+  const world = worldAt(Math.round(view));
   function draw() {
     const ctx = canvas.current?.getContext("2d");
-    if (ctx && atlas.current) paint(ctx, atlas.current, world, view);
+    if (ctx) paint(ctx, atlases.current, view);
   }
-  useLayoutEffect(draw, [view, world]);
+  useLayoutEffect(draw, [view]);
   return (
     <>
-      <img hidden ref={atlas} alt="" src={path} onLoad={draw} />
+      {[-1, 0, 1].map((delta) => {
+        const index = (world + delta + worlds.length) % worlds.length;
+        return (
+          <img
+            hidden
+            key={index}
+            data-current={delta === 0 ? "" : undefined}
+            ref={(img) => {
+              if (img) atlases.current.set(index, img);
+              else atlases.current.delete(index);
+            }}
+            alt=""
+            src={"/map/world-" + String(index + 1).padStart(2, "0") + ".webp"}
+            onLoad={draw}
+          />
+        );
+      })}
       <canvas aria-hidden ref={canvas} width={900} height={900} />
     </>
   );

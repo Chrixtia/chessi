@@ -350,6 +350,28 @@ export default function Home() {
         />
       ) : (
         <>
+          <header className="identity">
+            <h1>
+              <img src="/icon.svg" alt="" />
+              Chessi
+            </h1>
+            <button
+              className="shopLink"
+              disabled={!ready || busy}
+              onClick={() => show("Shop")}
+            >
+              <Gem size={16} />
+              Shop
+            </button>
+            <button
+              className="tool"
+              aria-label="Settings"
+              title="Settings"
+              onClick={() => show("Settings")}
+            >
+              <Settings />
+            </button>
+          </header>
           <Board
             finishing={finishing}
             landed={landed}
@@ -362,38 +384,55 @@ export default function Home() {
             play={play}
           />
           <aside>
-            <div className="identity">
-              <h1>
-                <img src="/icon.svg" alt="" />
-                Chessi
-              </h1>
-              <span>
-                {start
-                  ? "Chess puzzles"
-                  : "#" + p.id + " · " + p.rating + " Elo"}
-              </span>
-            </div>
-            <button
-              className="scoreButton"
-              aria-label="Statistics"
-              onClick={() => show("Stats")}
-            >
-              <span title="Puzzle Elo">
-                <Trophy color="#ffcd54" fill="#e5a52d" />
-                {profile.rating.toLocaleString("en-US")}
-              </span>
-              <span title="Points">
-                <Gem color="#81daff" fill="#358ad7" />
-                {profile.points.toLocaleString("en-US")}
-              </span>
-              <span title="Streak">
-                <Flame color="#ff9950" fill="#ff6938" />
-                {profile.streak}
-              </span>
-              <ChevronRight size={19} />
-            </button>
-            <Level s={profile} />
+            <section className="player">
+              <button
+                className="scoreButton"
+                aria-label="Statistics"
+                onClick={() => show("Stats")}
+              >
+                <span title="Puzzle Elo">
+                  <Trophy color="#ffcd54" fill="#e5a52d" />
+                  <span>
+                    {profile.rating.toLocaleString("en-US")}
+                    <small>Elo</small>
+                  </span>
+                </span>
+                <span title="Points">
+                  <Gem color="#81daff" fill="#358ad7" />
+                  <span>
+                    {profile.points.toLocaleString("en-US")}
+                    <small>Points</small>
+                  </span>
+                </span>
+                <span title="Streak">
+                  <Flame color="#ff9950" fill="#ff6938" />
+                  <span>
+                    {profile.streak}
+                    <small>Streak</small>
+                  </span>
+                </span>
+                <ChevronRight size={19} />
+              </button>
+              <Level s={profile} />
+            </section>
             <section className="console">
+              <div className="training">
+                <span>
+                  {start
+                    ? "Chess puzzles"
+                    : "#" + p.id + " · " + p.rating + " Elo"}
+                </span>
+                <span>
+                  {start ? (
+                    <>
+                      <Cpu size={16} /> Stockfish 18
+                    </>
+                  ) : (
+                    <Timer profile={profile} />
+                  )}
+                </span>
+              </div>
+
               <div className="feedback" ref={panel} aria-live="polite">
                 <span className={"turnDisc " + (missed ? "miss" : "")}>
                   {start ? (
@@ -411,91 +450,60 @@ export default function Home() {
                   <p>{subtitle}</p>
                 </div>
               </div>
-              <div className="controls">
-                {start ? (
-                  <button className="primary" disabled={!ready} onClick={next}>
-                    <Play fill="currentColor" /> Start
-                  </button>
-                ) : missed ? (
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => {
-                      setPhase("responding");
-                      setWrong("");
-                    }}
-                  >
-                    <RotateCcw />
-                    Retry
-                  </button>
-                ) : (
-                  <button
-                    className="primary"
-                    disabled={!ready || busy || hint === "piece"}
-                    onClick={giveHint}
-                  >
-                    <Lightbulb />
-                    Hint
-                  </button>
-                )}
-                {start ? (
-                  <button
-                    className="tool"
-                    aria-label="Explore maps"
-                    title="Explore maps"
-                    onClick={() => transition(() => setPhase("map"))}
-                  >
-                    <MapIcon />
-                  </button>
-                ) : (
-                  <button
-                    className="tool"
-                    aria-label="Flip board"
-                    title="Flip board"
-                    disabled={busy}
-                    onClick={() => flip(!invert)}
-                  >
-                    <ArrowRightLeft className="rotate-90" />
-                  </button>
-                )}
+            </section>
+            <div className="controls">
+              {start ? (
+                <button className="primary" disabled={!ready} onClick={next}>
+                  <Play fill="currentColor" /> Start
+                </button>
+              ) : missed ? (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setPhase("responding");
+                    setWrong("");
+                  }}
+                >
+                  <RotateCcw />
+                  Retry
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={!ready || busy || hint === "piece"}
+                  onClick={giveHint}
+                >
+                  <Lightbulb />
+                  Hint
+                </button>
+              )}
+              {start ? (
                 <button
                   className="tool"
-                  aria-label="Settings"
-                  title="Settings"
-                  onClick={() => show("Settings")}
+                  aria-label="Explore maps"
+                  title="Explore maps"
+                  onClick={() => transition(() => setPhase("map"))}
                 >
-                  <Settings />
+                  <MapIcon />
+                  <span>Map</span>
                 </button>
-              </div>
-              {storageError && (
-                <p role="alert">
-                  Storage unavailable. Results may be temporary.
-                </p>
+              ) : (
+                <button
+                  className="tool"
+                  aria-label="Flip board"
+                  title="Flip board"
+                  disabled={busy}
+                  onClick={() => flip(!invert)}
+                >
+                  <ArrowRightLeft className="rotate-90" />
+                  <span>Flip</span>
+                </button>
               )}
-            </section>
-            <div className="training">
-              <span>
-                {start ? (
-                  <>
-                    <Cpu size={16} /> Stockfish 18
-                  </>
-                ) : (
-                  <Timer profile={profile} />
-                )}
-              </span>
-              <button
-                className="shopLink"
-                disabled={!ready || busy}
-                onClick={() => show("Shop")}
-              >
-                <Gem size={16} />
-                Shop
-              </button>
-              <span>
-                <Star fill="currentColor" size={15} />
-                {profile.xp} XP
-              </span>
             </div>
+            {storageError && (
+              <p role="alert">Storage unavailable. Results may be temporary.</p>
+            )}
           </aside>
         </>
       )}

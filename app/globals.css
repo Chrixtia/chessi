@@ -313,11 +313,48 @@ body {
 .app {
   --light: #eeeed2;
   --dark: #779656;
-  --size: min(61vw, 92svh, 934px);
+  --size: min(60vw, calc(100svh - 132px), 850px);
   display: grid;
-  grid-template-columns: var(--size) calc(var(--size) * 0.54);
-  gap: clamp(15px, 1.9vw, 34px);
+  grid-template-columns: var(--size) clamp(
+      286px,
+      calc(var(--size) * 0.55),
+      450px
+    );
+  gap: clamp(18px, 2.6vw, 44px);
+  row-gap: 24px;
+  align-items: start;
+}
+.identity {
+  grid-column: 1 / -1;
+  display: flex;
   align-items: center;
+  gap: 14px;
+}
+.identity h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font: 1000 clamp(25px, 2.5vw, 36px) var(--round);
+  letter-spacing: -0.04em;
+}
+.identity img {
+  width: 1.12em;
+}
+.identity .tool,
+.identity .shopLink {
+  height: 44px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.identity .tool {
+  width: 44px;
+}
+.identity .tool svg {
+  width: 22px;
+}
+.identity .shopLink {
+  padding: 0 18px;
 }
 .app.Ocean {
   --dark: #6487a5;
@@ -342,14 +379,19 @@ body {
 aside {
   display: flex;
   flex-direction: column;
-  isolation: isolate;
-  overflow: hidden;
-  height: var(--size);
-  background: var(--surface);
-  border-radius: 20px;
-  box-shadow:
-    0 7px 0 #10111670,
-    0 12px 42px #0002;
+  gap: clamp(14px, 2.5cqw, 22px);
+  min-height: var(--size);
+}
+.player,
+.console {
+  background: linear-gradient(120deg, #303540, #252931);
+  border: 1px solid #ffffff0f;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px #0002;
+}
+.player,
+.console,
+aside {
   container-type: inline-size;
 }
 .scoreButton,
@@ -365,29 +407,86 @@ aside {
   justify-content: center;
 }
 .scoreButton {
-  justify-content: space-around;
-  gap: 2.4cqw;
-  padding: 4.55cqw 4.7cqw;
-  font: 850 4.5cqw var(--round);
-  background: #31353d;
+  width: 100%;
+  padding: 4.2cqw 4cqw;
+  font: 850 clamp(15px, 4.8cqw, 23px) var(--round);
+  gap: 2cqw;
 }
-.scoreButton span {
-  gap: 1.55cqw;
+.scoreButton > span {
   flex: 1;
+  gap: 1.7cqw;
 }
-.scoreButton span + span {
+.scoreButton > span + span {
   border-left: 1px solid #ffffff17;
 }
+.scoreButton span span {
+  flex-direction: column;
+  align-items: start;
+  line-height: 1.2;
+}
+.scoreButton small {
+  color: var(--muted);
+  font:
+    600 clamp(11px, 3.35cqw, 15px) "DM Sans Variable",
+    sans-serif;
+}
 .scoreButton span svg {
-  width: 5.8cqw;
+  width: 6cqw;
   height: auto;
   filter: drop-shadow(0 2px #1113);
 }
 .scoreButton > svg {
   color: #9c9faa;
 }
+.player .level {
+  margin-inline: 5cqw;
+  padding: 4cqw 0 5cqw;
+  border-top: 1px solid #ffffff14;
+}
+.player .level b {
+  font-size: clamp(14px, 4.25cqw, 20px);
+}
+.player .level span {
+  font-size: clamp(12px, 3.7cqw, 17px);
+}
 .console {
-  padding: 5.8cqw 5.8cqw 6.8cqw;
+  display: flex;
+  flex-direction: column;
+  padding: 5cqw;
+  flex: 1;
+}
+.training,
+.training span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.training {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: clamp(13px, 3.7cqw, 17px);
+  font-weight: 650;
+  padding-bottom: 3cqw;
+}
+.training svg {
+  color: var(--lime);
+}
+.training time {
+  font-variant-numeric: tabular-nums;
+  color: #ffda7f;
+}
+aside .controls {
+  margin: 0 0 5px;
+  gap: 12px;
+}
+aside .controls .tool {
+  width: 32%;
+  gap: 6px;
+}
+aside .controls .primary,
+aside .controls .tool {
+  height: clamp(49px, 14cqw, 68px);
+  border-radius: 15px;
 }
 .feedback {
   justify-content: flex-start;
@@ -477,21 +576,6 @@ dialog .tool svg {
 }
 
 @media (min-width: 801px) and (min-height: 576px) {
-  aside > .level {
-    padding: 6cqw 6cqw 0;
-  }
-  aside > .level b {
-    font-size: 4.3cqw;
-  }
-  aside > .level span {
-    font-size: 3.8cqw;
-  }
-  .console {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
   .feedback {
     flex: 1;
     flex-direction: column;
@@ -525,38 +609,58 @@ dialog .tool svg {
     flex-shrink: 0;
   }
 }
-@media (min-width: 801px) and (max-width: 1050px) {
+@media (min-width: 801px) and (max-width: 960px) {
   .app {
-    --size: min(58vw, 92svh);
-    grid-template-columns: var(--size) min(35vw, calc(var(--size) * 0.6));
+    --size: min(57vw, calc(100svh - 118px));
   }
 }
-@media (max-width: 800px), (max-height: 575px) {
+@media (max-width: 800px) and (orientation: portrait),
+  (max-width: 800px) and (min-height: 576px) {
   body {
     --gutter: clamp(12px, 4vw, 20px);
-    padding: max(var(--gutter), env(safe-area-inset-top))
-      max(var(--gutter), env(safe-area-inset-right))
-      max(calc(var(--gutter) + 6px), env(safe-area-inset-bottom))
-      max(var(--gutter), env(safe-area-inset-left));
+    padding: max(var(--gutter), env(safe-area-inset-top)) var(--gutter)
+      max(calc(var(--gutter) + 6px), env(safe-area-inset-bottom));
     grid-template-columns: minmax(0, 1fr);
-    align-content: center;
   }
   .app {
-    width: min(100%, 520px, calc(55svh - 36px));
-    margin: auto;
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--gutter) + 4px);
+    width: min(100%, 540px, max(300px, calc(64svh - 160px)));
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 2svh, 21px);
+    container-type: inline-size;
   }
   aside {
-    height: auto;
-    width: 100%;
-    border-radius: 15px;
-    display: grid;
-    grid-template-columns: 1fr;
+    display: contents;
   }
-  aside > .level {
-    display: none;
+  .identity {
+    grid-row: 1;
+    gap: 10px;
+  }
+  .player {
+    grid-row: 2;
+  }
+  .board {
+    grid-row: 3;
+  }
+  .console {
+    grid-row: 4;
+    padding: 3.5cqw 4cqw 4cqw;
+  }
+  .scoreButton {
+    padding: 2.8cqw 3cqw;
+  }
+  .player .level {
+    padding: 2.5cqw 0 3.2cqw;
+    margin-inline: 4cqw;
+  }
+  .player .track {
+    height: 6px;
+  }
+  .player,
+  .console {
+    border-radius: 17px;
+  }
+  .training {
+    padding-bottom: 2cqw;
   }
   .inner {
     padding: clamp(16px, 5vw, 24px);
@@ -584,31 +688,6 @@ dialog .tool svg {
     right: 10px;
     top: 10px;
   }
-  .app .training {
-    padding-inline: 5cqw;
-  }
-  .app .tool {
-    min-width: 44px;
-  }
-  .scoreButton {
-    grid-row: 2;
-    padding: 3cqw;
-    font-size: 4.1cqw;
-  }
-  .scoreButton span svg {
-    width: 5cqw;
-  }
-  .console {
-    grid-row: 3;
-    padding: 4.5cqw 5cqw 6cqw;
-  }
-  .controls {
-    margin-top: 3.5cqw;
-  }
-  .primary,
-  .tool {
-    height: max(44px, 11cqw);
-  }
   .feedback h2 {
     font-size: 5.5cqw;
   }
@@ -628,57 +707,39 @@ dialog .tool svg {
 }
 @media (max-height: 575px) and (orientation: landscape) {
   .app {
-    display: grid;
-    width: fit-content;
-    --size: min(calc(100svh - 52px), 46vw);
-    grid-template-columns: var(--size) min(40vw, 390px);
+    --size: min(47vw, 100svh - 90px);
+    grid-template-columns: var(--size) min(43vw, 360px);
+    gap: 12px 20px;
   }
   aside {
-    height: var(--size);
-    overflow-y: auto;
-    display: flex;
+    gap: 10px;
+  }
+  .scoreButton {
+    padding: 2cqw 1cqw;
+  }
+  .player .level {
+    padding: 2cqw 0;
   }
   .console {
-    margin-block: auto;
-    position: sticky;
-    bottom: 0;
-    background: var(--surface);
-    z-index: 5;
+    padding: 3cqw;
   }
-}
-.identity,
-.training,
-.training span,
-.identity h1 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.identity,
-.training {
-  padding: 5cqw 6cqw;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: clamp(12px, 3.7cqw, 17px);
-}
-.identity h1 {
-  font: 1000 7cqw var(--round);
-  color: white;
-  letter-spacing: -0.04em;
-}
-.identity img {
-  width: 7cqw;
-}
-.training {
-  border-top: 1px solid #fff1;
-  padding-block: 3.8cqw;
-  font-size: clamp(12px, 3.4cqw, 16px);
-}
-.training span:last-child {
-  color: #ffda7f;
-}
-.training span:first-child svg {
-  color: var(--lime);
+  .training {
+    padding-bottom: 2cqw;
+  }
+  .feedback h2 {
+    font-size: 5.4cqw;
+  }
+  .feedback p {
+    font-size: 13px;
+  }
+  .turnDisc {
+    width: 10cqw;
+    height: 10cqw;
+  }
+  aside .controls .primary,
+  aside .controls .tool {
+    height: 44px;
+  }
 }
 .moveArrow {
   position: absolute;
@@ -730,15 +791,6 @@ dialog .tool svg {
   background: #3d424d;
   padding: 11px;
   font-weight: 700;
-}
-@media (max-width: 800px) {
-  .identity {
-    grid-row: 1;
-    padding: 3.5cqw 5cqw;
-  }
-  .training {
-    grid-row: 4;
-  }
 }
 .mapPage,
 .atlas,
@@ -1121,41 +1173,94 @@ dialog .tool svg {
     transform: scaleX(0);
   }
 }
-.gate {
+.landingShadow {
   position: absolute;
-  left: 50%;
-  transform: translate(-50%, -75%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  white-space: nowrap;
-  border-radius: 12px;
-  background: #432c16;
-  border: 2px solid #ffdc7a;
-  color: #ffdc7a;
-  font: 850 clamp(12px, 1.8cqw, 18px) var(--round);
-  box-shadow:
-    0 4px #895823,
-    0 0 24px #fff58c;
+  pointer-events: none;
+  z-index: 30;
+  width: 12%;
+  height: 3.6%;
+  translate: -50% -50%;
+  background: #322417;
+  border-radius: 50%;
+  filter: blur(0.6cqw);
 }
-
+@media (prefers-reduced-motion: no-preference) {
+  .worldTitle h2 {
+    animation: pop 0.28s ease-out;
+  }
+}
 @media (max-width: 800px) and (max-height: 720px) and (orientation: portrait) {
   .app {
-    gap: 16px;
+    gap: 10px;
+    width: min(100%, calc(100svh - 306px));
   }
-  .app .identity,
-  .app .training {
-    padding-block: 2cqw;
+  .player .level {
+    display: none;
   }
-  .app .console {
-    padding-block: 3cqw 4cqw;
+  .console {
+    padding: 10px 14px;
   }
-  .app .scoreButton {
-    padding-block: 2.5cqw;
+  .scoreButton {
+    padding: 8px;
   }
 }
-
+@media (max-height: 610px) and (orientation: portrait) {
+  body {
+    padding-block: 8px 12px;
+  }
+  .app {
+    gap: 8px;
+    width: min(100%, max(268px, calc(100svh - 292px)));
+  }
+  .identity .shopLink,
+  .identity .tool {
+    height: 41px;
+  }
+  .identity {
+    gap: 6px;
+  }
+  aside .controls .primary,
+  aside .controls .tool {
+    height: 44px;
+  }
+}
+@media (min-width: 1000px) and (min-height: 600px) {
+  .mapCard {
+    width: min(86vw, 880px);
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, 40%);
+    gap: 8px 32px;
+    text-align: left;
+    align-items: center;
+    padding: 20px 26px;
+  }
+  .mapCard .controls {
+    grid-row: 1/3;
+    grid-column: 2;
+    margin: 0;
+    gap: 12px;
+  }
+  .mapCard .primary,
+  .mapCard .tool {
+    height: 52px;
+    font-size: 18px;
+    border-radius: 15px;
+    box-shadow: 0 4px #101b26;
+  }
+  .mapCard .primary {
+    gap: 8px;
+    box-shadow: 0 4px #5a9137;
+  }
+  .mapCard .tool {
+    width: 52px;
+  }
+  .mapCard .controls svg {
+    width: 23px;
+  }
+  .mapCard p {
+    margin: 3px 0;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
     animation: leave-map 330ms ease-in both;
@@ -1210,7 +1315,7 @@ dialog .tool svg {
 }
 .shopLink {
   padding: 6px 12px;
-  margin-block: -6px;
+
   border-radius: 12px;
   color: #a1e5ff;
   background: #18435c;
