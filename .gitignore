@@ -8,3 +8,5 @@ public/engine/
 playwright-report/
 test-results/
 .env*
+art/*.blend*
+art/sheet.png
