@@ -1,4 +1,5 @@
-import { boardSource, pieceSource } from "../lib/shop";
+import { BoardModel } from "./BoardModel";
+import { boardSource, isSet, pieceSets, pieceSource } from "../lib/shop";
 import { useState, useRef, useLayoutEffect } from "react";
 import { Chess, type Square } from "chess.js";
 import { sound } from "../lib/sound";
@@ -138,14 +139,23 @@ function arrange(
 }
 
 export function Board({ theme, ...props }: Props & { theme: string }) {
+  const model = isSet(props.set) ? props.set : undefined;
   return (
-    <div className="board">
+    <div className="board" data-set={model}>
       <img
         className="boardSurface"
         alt=""
-        src={boardSource(theme)}
+        src={
+          model ? "/sets/" + pieceSets[model].dir + ".webp" : boardSource(theme)
+        }
         draggable={false}
       />
+      {model && (
+        <>
+          <BoardModel key={model} name={model} />
+          <div className="tileTint" aria-hidden="true" />
+        </>
+      )}
       <Playfield {...props} />
     </div>
   );

@@ -43,7 +43,7 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   await button("Map pawns").click();
   await capture("31-pawns");
   await button("Buy Fox for 40 gems").click();
-  await button("Boards").click();
+  await button("Colors").click();
   await capture("32-boards");
   await button("Equip Lagoon").click();
   await expect(page.getByRole("status")).toHaveText("250 gems available");
@@ -54,8 +54,9 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   await expect(button("Start")).toBeEnabled();
   await expect(page.locator(".boardSurface")).toHaveAttribute(
     "src",
-    "/boards/lagoon.webp",
+    "/sets/regal.webp",
   );
+  await expect(page.locator("main")).toHaveClass(/Lagoon/);
   await capture("33-regal");
   await button("Explore maps").click();
   await expect(page.locator(".walker")).toHaveCSS(
@@ -228,7 +229,7 @@ test("shop header stays aligned and visible while browsing on narrow phones", as
   await expect(page.getByRole("status")).toHaveText("6,417 gems available");
   const header = page.locator(".shopHeader");
   const list = page.locator(".shopCatalog");
-  await expect(button("Piece sets")).toHaveAttribute(
+  await expect(button("Chess sets")).toHaveAttribute(
     "aria-current",
     "location",
   );
@@ -242,7 +243,7 @@ test("shop header stays aligned and visible while browsing on narrow phones", as
       .locator("dialog .inner")
       .evaluate((el) => el.getBoundingClientRect().width),
   );
-  for (const heading of ["Boards", "Map pawns", "Piece sets"]) {
+  for (const heading of ["Colors", "Map pawns", "Chess sets"]) {
     await button(heading).click();
     await expect(button(heading)).toHaveAttribute("aria-current", "location");
     await expect(list.getByRole("heading", { name: heading })).toBeInViewport();
@@ -250,19 +251,19 @@ test("shop header stays aligned and visible while browsing on narrow phones", as
     expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     );
-    if (heading === "Boards") await capture("42-phone-boards");
+    if (heading === "Colors") await capture("42-phone-boards");
   }
   await button("Close").click();
   await expect(page.locator("dialog")).toHaveCount(0);
 });
 
-test("every board is playable with zero gems in the shop and settings", async ({
+test("every board color is available with zero gems in the shop and settings", async ({
   page,
 }) => {
   const { button } = controls(page);
   await page.goto("/");
   await button("Shop").click();
-  await button("Boards").click();
+  await button("Colors").click();
   await expect(page.locator(".boardPreview")).toHaveCount(11);
   await expect(page.locator("#Pine")).not.toBeInViewport();
   await expect(page.locator("#Forest button:enabled")).toHaveCount(10);
@@ -270,7 +271,7 @@ test("every board is playable with zero gems in the shop and settings", async ({
   await expect(page.getByRole("status")).toHaveText("0 gems available");
   await button("Close").click();
   await button("Settings").click();
-  const picker = page.getByLabel("Board theme");
+  const picker = page.getByLabel("Board color");
   await expect(picker).toHaveValue("Eclipse");
   const options = await picker.locator("option").allTextContents();
   expect(options).toHaveLength(11);
@@ -300,4 +301,83 @@ test("every board is playable with zero gems in the shop and settings", async ({
   );
   expect(saved.points).toBe(0);
   expect(saved.owned ?? []).toEqual([]);
+});
+
+test("inspect a 3D set, buy it once, then recolor it for free", async ({
+  page,
+}) => {
+  const { button, capture } = controls(page);
+  await page.goto("/");
+  await expect(button("Shop")).toBeEnabled();
+  await page.evaluate(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, points: 75 },
+  );
+  await page.reload();
+  await button("Shop").click();
+  await expect(button("Buy Regal for 160 gems")).toBeDisabled();
+  await button("Preview Jade in 3D").click();
+  const turn = page.getByRole("slider", { name: "Rotate board" });
+  await expect(turn).toBeVisible({ timeout: 20000 });
+  await turn.press("ArrowRight");
+  await expect(turn).toHaveValue("25");
+  await expect(button("Buy Jade for 75 gems")).toBeInViewport({ ratio: 1 });
+  await capture("43-jade-model");
+  await button("Buy Jade for 75 gems").click();
+  await expect(page.getByRole("status")).toHaveText("0 gems available");
+  await button("← Back to sets").click();
+  await expect(button("Jade equipped")).toBeDisabled();
+  await button("Colors").click();
+  await button("Equip Blossom").click();
+  await button("Close").click();
+  await page.reload();
+  await expect(page.locator("main")).toHaveClass(/Blossom/);
+  await expect(
+    page.locator('.board[data-set="Jade"] .boardModel'),
+  ).toHaveAttribute("data-ready", "true", { timeout: 20000 });
+  await expect(page.locator('.board img[src^="/pieces/jade/"]')).toHaveCount(
+    32,
+  );
+  await capture("44-blossom-jade");
+  const frame = (await page.locator(".board").boundingBox())!;
+  const tile = (await page.locator('[data-square="a8"]').boundingBox())!;
+  expect(tile.width).toBeCloseTo(frame.width / 9, 1);
+  expect(tile.x - frame.x).toBeCloseTo(tile.width / 2, 1);
+  await button("Shop").click();
+  await button("Equip Merida").click();
+  await button("Equip Jade").click();
+  await expect(page.getByRole("status")).toHaveText("0 gems available");
+  await button("Close").click();
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
+  await page
+    .locator('[data-square="f3"]')
+    .dragTo(page.locator('[data-square="f7"]'));
+  await expect(page.locator('[data-square="d8"]')).toHaveAttribute(
+    "aria-label",
+    "d8 black king",
+  );
+});
+
+test("existing sets include their matching board with a fallback if the model is unavailable", async ({
+  page,
+}) => {
+  const { button } = controls(page);
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, owned: ["Alpine"], pieces: "Alpine" },
+  );
+  await page.route("**/sets/alpine.glb", (route) => route.abort());
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const image = page.locator(".boardSurface");
+  await expect(image).toHaveAttribute("src", "/sets/alpine.webp");
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  await expect(page.locator(".tileTint")).toBeVisible();
+  await expect(page.locator(".boardModel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+  await button("Start").click();
+  await expect(button("Hint")).toBeEnabled();
 });

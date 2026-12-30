@@ -242,7 +242,7 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   await start();
   await button("Settings").click();
   await snap("13-settings");
-  await page.getByLabel("Board theme").selectOption("Ocean");
+  await page.getByLabel("Board color").selectOption("Ocean");
   await page.getByLabel("Coordinates").uncheck();
   await page.getByLabel("Sound effects").uncheck();
   await button("Close").click();
@@ -254,7 +254,7 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   await snap("14-flipped-ocean");
   await button("Settings").click();
 
-  await page.getByLabel("Board theme").selectOption("Walnut");
+  await page.getByLabel("Board color").selectOption("Walnut");
   await button("Close").click();
   await page.reload();
   await button("Start").click();

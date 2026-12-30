@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
-import { Check, Gem, ShoppingBag } from "lucide-react";
+import { BoardModel } from "./BoardModel";
+import { Box, Check, Gem, ShoppingBag } from "lucide-react";
 import {
   boards,
+  isSet,
+  type SetName,
   boardSource,
   pawnStyle,
   pawns,
@@ -12,15 +15,24 @@ import {
 import type { Profile } from "../lib/game";
 
 const groups = [
-  { heading: "Piece sets", base: "Merida", items: pieceSets },
+  { heading: "Chess sets", base: "Merida", items: pieceSets },
   { heading: "Map pawns", base: "Pine", items: pawns },
-  { heading: "Boards", base: "Forest", items: boards },
+  { heading: "Colors", base: "Forest", items: boards },
 ] as const;
 
 function Preview({ name, base }: { name: Style; base: string }) {
   if (base === "Merida")
     return (
       <div className="piecePreview">
+        <img
+          className="setBase"
+          src={
+            isSet(name)
+              ? "/sets/" + pieceSets[name].dir + "-view.webp"
+              : boardSource("Forest", "preview")
+          }
+          alt=""
+        />
         {(["r", "n", "q"] as const).map((type, i) => (
           <img
             key={type}
@@ -48,6 +60,8 @@ export function Shop({
   theme: string;
   choose: (name: Style) => void;
 }) {
+  const [preview, inspect] = useState<SetName>();
+  const opener = useRef<HTMLButtonElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<string>(groups[0].base);
   function trackCategory() {
@@ -69,27 +83,90 @@ export function Shop({
           <Gem size={18} />
           {s.points.toLocaleString("en-US")} gems available
         </p>
-        <div className="categories">
-          {groups.map(({ heading, base }) => (
-            <button
-              key={base}
-              aria-current={category === base ? "location" : undefined}
-              aria-controls={base}
-              data-sound="select"
-              onClick={() =>
-                document
-                  .getElementById(base)
-                  ?.scrollIntoView({ block: "start" })
-              }
-            >
-              {heading}
-            </button>
-          ))}
-        </div>
+        {!preview && (
+          <div className="categories">
+            {groups.map(({ heading, base }) => (
+              <button
+                key={base}
+                aria-current={category === base ? "location" : undefined}
+                aria-controls={base}
+                data-sound="select"
+                onClick={() =>
+                  document
+                    .getElementById(base)
+                    ?.scrollIntoView({ block: "start" })
+                }
+              >
+                {heading}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="shopCatalog" ref={catalog} onScroll={trackCategory}>
+      {preview && (
+        <div className="setViewer">
+          <button
+            autoFocus
+            className="backToSets"
+            onClick={() => {
+              inspect(undefined);
+              requestAnimationFrame(() => opener.current?.focus());
+            }}
+          >
+            ← Back to sets
+          </button>
+          <h3>{preview}</h3>
+          <p>{pieceSets[preview].material}</p>
+          <div className="modelStage">
+            <img
+              alt={preview + " board"}
+              src={"/sets/" + pieceSets[preview].dir + "-view.webp"}
+            />
+            <BoardModel name={preview} preview />
+          </div>
+          <div className="setLineup">
+            {["k", "q", "r", "b", "n", "p"].map((type, i) => (
+              <img
+                key={type}
+                alt=""
+                src={pieceSource(preview, i % 2 ? "b" : "w", type)}
+              />
+            ))}
+          </div>
+          <p>
+            Includes the board and matching pieces. All 11 board colors are
+            free.
+          </p>
+          <button
+            className="primary"
+            disabled={
+              s.pieces === preview ||
+              (!s.owned?.includes(preview) &&
+                s.points < pieceSets[preview].cost)
+            }
+            onClick={() => choose(preview)}
+            data-sound={s.owned?.includes(preview) ? "equip" : "reward"}
+          >
+            {s.pieces === preview
+              ? "Equipped"
+              : s.owned?.includes(preview)
+                ? "Equip " + preview
+                : "Buy " +
+                  preview +
+                  " for " +
+                  pieceSets[preview].cost +
+                  " gems"}
+          </button>
+        </div>
+      )}
+      <div
+        className="shopCatalog"
+        hidden={!!preview}
+        ref={catalog}
+        onScroll={trackCategory}
+      >
         <p className="muted">
-          All boards are free. Earn gems for piece sets and map pawns.
+          Each set pairs a board with matching pieces. All 11 colors are free.
         </p>
         {groups.map(({ heading, base, items }) => {
           const selected =
@@ -108,7 +185,7 @@ export function Shop({
                   .map(([name, { cost }]) => {
                     const active = selected === name;
                     const owned = !cost || s.owned?.includes(name);
-                    return (
+                    const card = (
                       <button
                         key={name}
                         className="shopItem"
@@ -126,6 +203,13 @@ export function Shop({
                       >
                         <Preview base={base} name={name} />
                         <b>{name}</b>
+                        {base === "Merida" && (
+                          <small>
+                            {isSet(name)
+                              ? pieceSets[name].material
+                              : "Classic board · free"}
+                          </small>
+                        )}
                         <span>
                           {active ? (
                             <>
@@ -141,6 +225,24 @@ export function Shop({
                           )}
                         </span>
                       </button>
+                    );
+                    if (!isSet(name)) return card;
+                    return (
+                      <div className="setCard" key={name}>
+                        {card}
+                        <button
+                          className="view3d"
+                          aria-label={"Preview " + name + " in 3D"}
+                          data-sound="open"
+                          onClick={(event) => {
+                            opener.current = event.currentTarget;
+                            inspect(name);
+                          }}
+                        >
+                          <Box size={15} />
+                          3D
+                        </button>
+                      </div>
                     );
                   })}
               </div>

@@ -6,6 +6,11 @@ test("sound follows actions, respects mute across reloads and resumes on demand"
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Count sources on the real Web Audio graph, including keyboard actions.
   await page.addInitScript(() => {
+    const ramp = AudioParam.prototype.linearRampToValueAtTime;
+    AudioParam.prototype.linearRampToValueAtTime = function (value, endTime) {
+      document.documentElement.dataset.peak = String(value);
+      return ramp.call(this, value, endTime);
+    };
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
       document.documentElement.dataset.sounds = String(
@@ -27,7 +32,8 @@ test("sound follows actions, respects mute across reloads and resumes on demand"
   await page.goto("/");
   expect(await count()).toBe(0);
   await audible(() => button("Settings").click());
-  await audible(() => page.getByLabel("Board theme").selectOption("Ocean"));
+  await expect(page.locator("html")).toHaveAttribute("data-peak", "0.12");
+  await audible(() => page.getByLabel("Board color").selectOption("Ocean"));
   await audible(() => page.getByLabel("Coordinates").uncheck());
   await page.getByLabel("Sound effects").uncheck();
   const muted = await count();

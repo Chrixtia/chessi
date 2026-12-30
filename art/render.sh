@@ -14,3 +14,6 @@ for name in monarch orbit fox panda bear; do
 done
 SAMPLES=24 blender -b -t 4 --python-exit-code 1 -P art/studio.py
 blender -b -t 4 --python-exit-code 1 -P art/boards.py
+for style in alpine jade regal; do
+  SET=$style SAVE=1 blender -b -t 4 --python-exit-code 1 -P art/collections3d.py
+done

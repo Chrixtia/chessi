@@ -2,10 +2,14 @@
 
 import math
 import os
+import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).parent))
+from materials import surface
 
 # Light tile, dark tile, rail, marquetry, surface.
 finishes = {
@@ -48,51 +52,6 @@ for x, y, z, energy, size in [(-4, 5, 9, 640, 6), (5, -3, 7, 230, 5)]:
     lamp.rotation_euler = Vector((-x, -y, -z)).to_track_quat("-Z", "Y").to_euler()
     lamp.data.energy = energy
     lamp.data.size = size
-
-
-def color(hexcode):
-    return tuple((v / 255) ** 2.2 for v in bytes.fromhex(hexcode))
-
-
-def surface(name, base, kind):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    link = mat.node_tree.links.new
-    shader = nodes.get("Principled BSDF")
-    shader.inputs["Roughness"].default_value = 0.36
-    rgb = color(base)
-    if kind == "metal":
-        shader.inputs["Base Color"].default_value = (*rgb, 1)
-        shader.inputs["Metallic"].default_value = 0.55
-        return mat
-    shader.inputs["Specular IOR Level"].default_value = 0.19
-    coords = nodes.new("ShaderNodeTexCoord")
-    vector = nodes.new("ShaderNodeVectorMath")
-    vector.operation = "MULTIPLY"
-    wood = kind == "wood"
-    vector.inputs[1].default_value = (2, 38, 1) if wood else (2.1, 2.1, 1)
-    link(coords.outputs["Object"], vector.inputs[0])
-    noise = nodes.new("ShaderNodeTexNoise")
-    noise.noise_dimensions = "4D"
-    noise.inputs["Scale"].default_value = 1
-    noise.inputs["Detail"].default_value = 5
-    noise.inputs["Distortion"].default_value = 0.38 if wood else 0.95
-    link(vector.outputs[0], noise.inputs["Vector"])
-    link(nodes.new("ShaderNodeObjectInfo").outputs["Random"], noise.inputs["W"])
-    ramp = nodes.new("ShaderNodeValToRGB")
-    stops = ramp.color_ramp.elements
-    stops[0].position = 0.22
-    stops[0].color = (*(c * 0.59 for c in rgb), 1)
-    stops[1].position = 0.75
-    stops[1].color = (*(c * 1.18 for c in rgb), 1)
-    if not wood:
-        stops.new(0.51).color = (*rgb, 1)
-        stops.new(0.54).color = (*(c * 1.15 + 0.065 for c in rgb), 1)
-        stops.new(0.55).color = (*rgb, 1)
-    link(noise.outputs["Fac"], ramp.inputs["Fac"])
-    link(ramp.outputs["Color"], shader.inputs["Base Color"])
-    return mat
 
 
 def block(label, xy, dims, top, bevel, angle=0):
