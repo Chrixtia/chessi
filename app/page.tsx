@@ -137,8 +137,7 @@ export default function Home() {
   const [storageError, warn] = useState(false);
 
   const [ready, setReady] = useState(false);
-  const launch = useLoadingScreen(ready);
-  const loading = launch !== "ready";
+  const loading = useLoadingScreen(ready);
   const panel = useRef<HTMLDivElement>(null);
   const start = phase === "start";
   const dealing = start || phase === "deal";
@@ -729,9 +728,7 @@ export default function Home() {
   );
   return (
     <>
-      {loading && (
-        <LoadingScreen year={year} revealing={launch === "revealing"} />
-      )}
+      {loading && <LoadingScreen year={year} />}
       {app}
     </>
   );

@@ -7,46 +7,38 @@ import "./loading.css";
 // before the app bundle arrives. useNewYear takes over after hydration.
 const loadMs = 2500;
 const firstPaint = `{
+  const splash = document.currentScript.parentElement;
   performance.mark("chessi-launch");
+  setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
   const today = new Date();
   if (today.getMonth() === 0 && today.getDate() <= ${newYearDays}) {
-    document.currentScript.parentElement.dataset.year = today.getFullYear();
+    splash.dataset.year = today.getFullYear();
   }
 }`;
 
 export function useLoadingScreen(restored: boolean) {
-  const [stage, setStage] = useState<"loading" | "revealing" | "ready">(
-    "loading",
-  );
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (!restored || stage === "ready") return;
-    // Count from the exported splash, including time spent hydrating.
+    if (!restored) return;
+    // The exported splash starts the animation independently of hydration.
+    // Enable play once both the entrance and settings restoration are done.
     const start =
       performance.getEntriesByName("chessi-launch")[0]?.startTime ?? 0;
-    const revealing = stage === "revealing";
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const end = start + loadMs + (reduced ? 0 : 760);
     const timer = window.setTimeout(
-      () => {
-        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        setStage(revealing || reduced ? "ready" : "revealing");
-      },
-      revealing ? 760 : Math.max(0, start + loadMs - performance.now()),
+      () => setLoading(false),
+      Math.max(0, end - performance.now()),
     );
     return () => clearTimeout(timer);
-  }, [restored, stage]);
-  return stage;
+  }, [restored]);
+  return loading;
 }
 
-export function LoadingScreen({
-  year,
-  revealing,
-}: {
-  year: number | null;
-  revealing: boolean;
-}) {
+export function LoadingScreen({ year }: { year: number | null }) {
   return (
     <div
       className="launch"
-      data-revealing={revealing || undefined}
       style={{ "--load-time": loadMs + "ms" } as React.CSSProperties}
       data-year={year ?? undefined}
       suppressHydrationWarning

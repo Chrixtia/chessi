@@ -91,8 +91,6 @@ test("delayed equipped art cannot trap the player", async ({ page }) => {
     await expect(
       page.locator('.board img[src="/pieces/jade/wK.webp"]'),
     ).toHaveCount(1);
-    await page.waitForTimeout(850);
-    await expect(page.locator(".launch")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Start", exact: true }),
     ).toBeEnabled({ timeout: 5500 });
@@ -128,24 +126,41 @@ test("the splash fills for 2.5 seconds before the pieces land", async ({
       attributeFilter: ["data-revealing"],
     });
   });
-  await page.goto("/");
-  await expect(page.locator(".launchMeter span")).toHaveCSS(
-    "animation-duration",
-    "2.5s",
-  );
+  // A delayed app bundle must not extend the 2.5-second splash.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  try {
+    await expect(page.locator(".launchMeter span")).toHaveCSS(
+      "animation-duration",
+      "2.5s",
+    );
+    await expect(page.locator(".launch")).toHaveAttribute(
+      "data-revealing",
+      "true",
+    );
+    await expect(page.locator("main")).toHaveAttribute("inert", "");
+    expect(
+      await page.evaluate(
+        () =>
+          (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
+      ),
+    ).toEqual(Array(32).fill("launch-land"));
+    const duration = await page.evaluate(
+      () => performance.measure("intro", "chessi-launch", "reveal").duration,
+    );
+    expect(duration).toBeGreaterThanOrEqual(2498);
+    expect(duration).toBeLessThan(3000);
+  } finally {
+    release();
+  }
   const piece = page.locator(".square .piece").first();
-  await expect(page.locator(".launch")).toHaveCount(0);
-  expect(
-    await page.evaluate(
-      () =>
-        (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
-    ),
-  ).toEqual(Array(32).fill("launch-land"));
-  const duration = await page.evaluate(
-    () => performance.measure("intro", "chessi-launch", "reveal").duration,
-  );
-  expect(duration).toBeGreaterThanOrEqual(2498);
-  expect(duration).toBeLessThan(3000);
   await expect(
     page.getByRole("button", { name: "Start", exact: true }),
   ).toBeEnabled();
