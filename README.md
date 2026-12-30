@@ -43,7 +43,9 @@ Choose **Start** and watch the opening move. Click or drag to play the best cont
 
 Right-drag on the board to draw an orange arrow. Shift, Ctrl and Alt select green, red and blue. Right-click to mark a square. Repeat a mark to remove it or left-click to clear. Knight moves bend along the longer leg first. The second hint uses the same geometry, and a failed move has a red arrow.
 
-New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
+The loading screen covers the board while local settings, fonts and the selected pieces load. Slow assets stop holding the screen after 3.2 seconds. Stockfish loads separately when analysis is needed.
+
+New Year colors and fireworks run each year from January 1 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
 
 ### Sound effects
 

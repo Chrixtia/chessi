@@ -8,7 +8,9 @@ import { catalog, purchase, type Item } from "../lib/shop";
 test("New Year follows local time until midnight after January 7", () => {
   for (const y of [2026, 2027]) {
     assert.equal(celebrationYear(new Date(y, 11, 29, 23, 59, 59)), null);
-    assert.equal(celebrationYear(new Date(y, 11, 30)), y + 1);
+    assert.equal(celebrationYear(new Date(y, 11, 31, 23, 59, 59)), null);
+    for (let day = 1; day <= 7; day++)
+      assert.equal(celebrationYear(new Date(y + 1, 0, day)), y + 1);
     assert.equal(
       celebrationYear(new Date(y + 1, 0, 7, 23, 59, 59, 999)),
       y + 1,

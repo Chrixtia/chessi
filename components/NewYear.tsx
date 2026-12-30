@@ -27,7 +27,7 @@ export function useNewYear() {
   return year;
 }
 
-function Firework() {
+export function Firework() {
   return (
     <svg viewBox="-60 -60 120 120" fill="currentColor">
       {Array.from({ length: 16 }, (_, i) => (
