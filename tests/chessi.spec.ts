@@ -277,7 +277,20 @@ test("every biome has its own image and the selector wraps", async ({
   const { button, snap } = ui(page);
   await page.goto("/");
   await button("Explore maps").click();
-  await button("Stage 3 locked").click();
+  const stage = button("Stage 3 locked");
+  // During the transition the root snapshot covers the map. Retrying a
+  // click can scroll the globe far enough to move this stage out of view.
+  await expect
+    .poll(() =>
+      stage.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      }),
+    )
+    .toBe(true);
+  await stage.click();
   await expect(page.getByRole("status")).toContainText("50 XP");
   await snap("17-locked");
   await expect(
