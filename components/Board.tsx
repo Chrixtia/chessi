@@ -384,7 +384,7 @@ export function Board({
             {coords && i % 8 === 0 && <small className="rank">{s[1]}</small>}
             {coords && i >= 56 && <small className="file">{s[0]}</small>}
             {piece && <Piece {...piece} />}
-            {hint === s && (
+            {hint.startsWith(s) && (
               <ArrowDown className={"pointer " + (i < 8 ? "below" : "")} />
             )}
             {target && <i className={piece ? "capture" : "dot"} />}

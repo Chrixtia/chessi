@@ -1071,6 +1071,24 @@ dialog .tool svg {
 .mapCard .tool {
   height: 46px;
 }
+.mapCard .placement {
+  color: #ffdc79;
+  font-size: 15px;
+}
+.mapCard .retry {
+  width: auto;
+  gap: 4px;
+  padding-inline: 10px;
+}
+@container (max-width: 350px) {
+  .mapCard .controls:has(.retry) {
+    gap: 6px;
+  }
+  .mapCard .controls:has(.retry) .primary svg,
+  .mapCard .retry svg {
+    display: none;
+  }
+}
 @media (max-aspect-ratio: 4/5) {
   .landscape {
     height: min(79dvh, 150vw);
@@ -1114,6 +1132,9 @@ dialog .tool svg {
     right: 8px;
     translate: none;
     width: 32vw;
+  }
+  .mapCard:has(.retry) {
+    min-width: 290px;
   }
   .mapTop {
     left: 8px;
@@ -1243,6 +1264,9 @@ dialog .tool svg {
     text-align: left;
     align-items: center;
     padding: 20px 26px;
+  }
+  .mapCard:has(.retry) {
+    grid-template-columns: 1fr 390px;
   }
   .mapCard .controls {
     grid-row: 1/3;

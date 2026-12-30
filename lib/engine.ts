@@ -82,7 +82,7 @@ export async function judge(fen: string, played: string, expected: string) {
       evaluation:
         move.san + " (" + actual.label + ") · Puzzle line (" + best.label + ")",
       text: `${move.san} ${detail} (${actual.label}). ${reason}`,
-      credit: loss <= 50 ? 0.4 : loss <= 150 ? 0.2 : 0,
+      close: loss <= 150,
     };
   } finally {
     engine.terminate();

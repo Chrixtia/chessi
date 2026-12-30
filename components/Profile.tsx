@@ -8,15 +8,21 @@ import {
   Cpu,
 } from "lucide-react";
 import { levelProgress, maxLevel } from "../lib/trail";
-import { Profile } from "../lib/game";
+import { placementSize, type Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
   return (
     <section aria-label="Player scores" className="scores panel">
       <div>
         <Trophy color="#ffca47" fill="#efab24" />
         <span>
-          <small>Puzzle Elo</small>
-          <b>{s.rating.toLocaleString("en-US")}</b>
+          <small>
+            {s.history.length < placementSize ? "Placement" : "Puzzle Elo"}
+          </small>
+          <b>
+            {s.history.length < placementSize
+              ? s.history.length + "/" + placementSize
+              : s.rating.toLocaleString("en-US")}
+          </b>
         </span>
       </div>
       <div>
@@ -77,7 +83,11 @@ export function Stats({ s }: { s: Profile }) {
         <p>
           Clean solves{" "}
           <b>
-            {clean} ({s.solved ? Math.round((clean * 100) / s.solved) : 0}%)
+            {clean} (
+            {s.history.length
+              ? Math.round((clean * 100) / s.history.length)
+              : 0}
+            %)
           </b>
         </p>
         <p>
@@ -110,7 +120,8 @@ export function Stats({ s }: { s: Profile }) {
         .map((r, i) => (
           <details key={i}>
             <summary>
-              #{r.id} · {r.outcome === "skipped" ? "passed" : r.outcome}{" "}
+              #{r.id} · {r.outcome === "skipped" ? "passed" : r.outcome}
+              {r.passed && " (passed)"}{" "}
               <b>
                 {r.delta > 0 ? "+" : ""}
                 {r.delta} Elo
@@ -129,11 +140,11 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        Puzzle Elo starts at 1,000. Harder opponents mean bigger wins and
-        smaller losses. Each mistake costs at least 1 Elo. Stockfish can soften
-        a near miss. The first hint on a clean puzzle also costs Elo. Assisted
-        solves earn fewer points and XP, without a second Elo charge on
-        completion. Only your turns count toward the 15 seconds per move target.
+        Your first five rated puzzles estimate your puzzle Elo. Beating harder
+        puzzles gains more and failing them costs less. A mistake, hint or pass
+        counts as one loss. Stockfish feedback and time never change Elo. Clean
+        solves earn full rewards within 15 seconds per move. Slower solves earn
+        at least 60% of those rewards. Retries are unrated.
       </p>
     </>
   );
