@@ -19,6 +19,7 @@ import {
   Flame,
   Star,
 } from "lucide-react";
+import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
 import { Board } from "../components/Board";
 import Piece from "../components/Piece";
@@ -135,6 +136,7 @@ export default function Home() {
   const [storageError, warn] = useState(false);
 
   const [ready, setReady] = useState(false);
+  const loading = useLoadingScreen(ready);
   const panel = useRef<HTMLDivElement>(null);
   const start = phase === "start";
   const dealing = start || phase === "deal";
@@ -370,8 +372,10 @@ export default function Home() {
           <Rewards points={result.points} xp={result.xp} />
         </>
       );
-  return (
+  const app = (
     <main
+      inert={loading}
+      aria-hidden={loading || undefined}
       data-year={year ?? undefined}
       onClickCapture={(e) => soundForControl(e.target)}
       className={map ? "mapPage" : "app " + prefs.theme}
@@ -421,7 +425,7 @@ export default function Home() {
           {year && start && <Fireworks map={false} />}
           <header className="identity">
             <h1>
-              <img src="/icon.svg" alt="" />
+              <img src="/chessi-192.png" alt="" />
               Chessi
             </h1>
             {year && <NewYearBadge year={year} />}
@@ -728,5 +732,11 @@ export default function Home() {
         </Dialog>
       )}
     </main>
+  );
+  return (
+    <>
+      {loading && <LoadingScreen year={year} />}
+      {app}
+    </>
   );
 }

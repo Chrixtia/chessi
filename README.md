@@ -43,7 +43,9 @@ Choose **Start** and watch the opening move. Click or drag to play the best cont
 
 Right-drag on the board to draw an orange arrow. Shift, Ctrl and Alt select green, red and blue. Right-click to mark a square. Repeat a mark to remove it or left-click to clear. Knight moves bend along the longer leg first. The second hint uses the same geometry, and a failed move has a red arrow.
 
-New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
+The loading screen covers the board while local settings, fonts and the selected pieces load. Slow assets stop holding the screen after 3.2 seconds. Stockfish loads separately when analysis is needed.
+
+New Year colors and fireworks run each year from January 1 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
 
 ### Sound effects
 
@@ -89,11 +91,11 @@ The full-screen map opens after a solve, a pass or from the start screen. Swipe 
 
 Moves animate on the board. On checkmate the losing king tips over before the transition to the map. Other solves highlight the final square. Reduced motion skips these effects. The map transition uses the View Transition API when available.
 
-The map models and the five collectible pawns are built in Blender. Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild the editable scene and WebP assets. Each world atlas stores the sky above three scenery sprites. The canvas draws those sprites at their projected positions. The intermediate PNGs and .blend are ignored. No AI-generated imagery is used.
+The map models and the five collectible pawns are built in Blender. Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild the editable scene and WebP assets. Each world atlas stores the sky above three scenery sprites. The canvas draws those sprites at their projected positions. The intermediate PNGs and Blender scenes stay outside version control. No AI-generated imagery is used.
 
 ## Modules and licensing
 
-- Generate the original Alpine, Jade and Regal sets with `node art/pieces.mjs`. The board, promotion picker and turn indicator default to [Merida](https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida) by Armando Hernandez Marroquin. The unmodified SVGs are in `public/merida/` under [GPLv2 or later](public/merida/COPYING.txt). See [source and attribution](public/merida/NOTICE.txt).
+- Use `blender -b --python-exit-code 1 -P art/studio.py` to render the Alpine, Jade and Regal sets, app icons, launch knights and firework mask. Set `SAVE=1` to save both editable launch scenes. The board, promotion picker and turn indicator default to [Merida](https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida) by Armando Hernandez Marroquin. The unmodified SVGs are in `public/merida/` under [GPLv2 or later](public/merida/COPYING.txt). See [source and attribution](public/merida/NOTICE.txt).
 
 - `lib/game.ts` handles matching, scoring and chess positions. `lib/engine.ts` owns the isolated UCI worker. `components/` contains the board, profile, map and dialog. `app/page.tsx` orchestrates the session.
 - The repository license covers original code. Third-party assets retain their licenses. [Stockfish.js 18 lite single-threaded](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) by Nathan Rugg and contributors is distributed unmodified from stockfish 18.0.8 under GPLv3. [Corresponding source and build instructions](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) and the license are linked from Settings. Fonts Nunito and DM Sans are distributed under the SIL Open Font License.

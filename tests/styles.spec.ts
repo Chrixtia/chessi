@@ -72,7 +72,7 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
   await expect(button("Hint")).toBeEnabled();
   await expect(page.locator(".turnDisc img")).toHaveAttribute(
     "src",
-    "/pieces/regal/wP.svg",
+    "/pieces/regal/wP.webp",
   );
 });
 
@@ -180,4 +180,77 @@ test("large map buffers shrink only during camera motion", async ({ page }) => {
   );
   expect(moving).toBe("540");
   await expect(canvas).toHaveAttribute("width", "900");
+});
+
+test("each Blender set loads all twelve pieces on the board", async ({
+  page,
+}) => {
+  const { button, capture } = controls(page);
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, owned: ["Regal", "Jade", "Alpine"] },
+  );
+  await page.goto("/");
+  for (const name of ["Alpine", "Regal", "Jade"]) {
+    await button("Shop").click();
+    await button("Equip " + name).click();
+    await button("Close").click();
+    const pieces = page.locator(".board img.piece");
+    await expect(pieces).toHaveCount(32);
+    const files = await pieces.evaluateAll(async (nodes) => {
+      const images = nodes as HTMLImageElement[];
+      await Promise.all(images.map((img) => img.decode()));
+      return [...new Set(images.map((img) => img.getAttribute("src")))].sort();
+    });
+    expect(files).toEqual(
+      ["b", "w"].flatMap((side) =>
+        [..."BKNPQR"].map(
+          (type) => `/pieces/${name.toLowerCase()}/${side}${type}.webp`,
+        ),
+      ),
+    );
+    await capture("40-" + name.toLowerCase());
+  }
+});
+
+test("shop header stays aligned and visible while browsing on narrow phones", async ({
+  page,
+}) => {
+  const { button, capture } = controls(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, points: 6417 },
+  );
+  await page.goto("/");
+  await button("Shop").click();
+  await expect(page.getByRole("status")).toHaveText("6,417 gems available");
+  const header = page.locator(".shopHeader");
+  const list = page.locator(".shopCatalog");
+  await expect(button("Piece sets")).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await capture("41-phone-shop");
+  await page
+    .locator("dialog")
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const before = await header.boundingBox();
+  expect(before?.width).toBe(
+    await page
+      .locator("dialog .inner")
+      .evaluate((el) => el.getBoundingClientRect().width),
+  );
+  for (const heading of ["Boards", "Map pawns", "Piece sets"]) {
+    await button(heading).click();
+    await expect(button(heading)).toHaveAttribute("aria-current", "location");
+    await expect(list.getByRole("heading", { name: heading })).toBeInViewport();
+    expect(await header.boundingBox()).toEqual(before);
+    expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    if (heading === "Boards") await capture("42-phone-boards");
+  }
+  await button("Close").click();
+  await expect(page.locator("dialog")).toHaveCount(0);
 });

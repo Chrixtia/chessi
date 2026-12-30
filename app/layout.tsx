@@ -2,6 +2,7 @@ import "@fontsource-variable/nunito";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 export const metadata = {
+  icons: { icon: "/chessi-192.png", apple: "/chessi-192.png" },
   title: "Chessi • Chess puzzles",
   description:
     "Practice chess tactics with local Stockfish coaching and explore your puzzle journey.",
