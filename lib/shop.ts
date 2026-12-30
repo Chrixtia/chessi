@@ -1,14 +1,17 @@
 import type { Profile } from "./game";
 
 export const boards = {
-  Lagoon: { cost: 20, light: "#dcffef", dark: "#328376" },
-  Sienna: { cost: 55, light: "#ffebca", dark: "#ae5743" },
-  Aurora: { cost: 100, light: "#cdf9ef", dark: "#367b86" },
-  Glacier: { cost: 125, light: "#eeffff", dark: "#5571b1" },
-  Blossom: { cost: 250, light: "#ffead8", dark: "#b46881" },
-  Eclipse: { cost: 500, light: "#ddd7fc", dark: "#594d86" },
-  Midnight: { cost: 350, light: "#ffdfa3", dark: "#303254" },
-  Slate: { cost: 80, light: "#e3e8ee", dark: "#575e6b" },
+  Forest: { cost: 0, light: "#eeeed2", dark: "#779656" },
+  Ocean: { cost: 0, light: "#e1eaf2", dark: "#6487a5" },
+  Walnut: { cost: 0, light: "#f1dbbb", dark: "#ac7856" },
+  Lagoon: { cost: 0, light: "#dcffef", dark: "#328376" },
+  Sienna: { cost: 0, light: "#ffebca", dark: "#ae5743" },
+  Aurora: { cost: 0, light: "#cdf9ef", dark: "#367b86" },
+  Glacier: { cost: 0, light: "#eeffff", dark: "#5571b1" },
+  Blossom: { cost: 0, light: "#ffead8", dark: "#b46881" },
+  Eclipse: { cost: 0, light: "#ddd7fc", dark: "#594d86" },
+  Midnight: { cost: 0, light: "#ffdfa3", dark: "#303254" },
+  Slate: { cost: 0, light: "#e3e8ee", dark: "#575e6b" },
 };
 export const pawns = {
   Panda: { cost: 65, src: "/map/panda.webp" },
@@ -28,9 +31,19 @@ export const pieceSets = {
   Jade: { cost: 75, dir: "jade" },
   Regal: { cost: 160, dir: "regal" },
 };
-export const catalog = { ...boards, ...pawns, ...pieceSets };
+export const catalog = { ...pawns, ...pieceSets };
 export type Item = keyof typeof catalog;
-export type Style = Item | "Pine" | "Merida" | "Forest";
+export type Style = Item | "Pine" | "Merida" | keyof typeof boards;
+
+export function isBoard(name: string): name is keyof typeof boards {
+  return Object.hasOwn(boards, name);
+}
+
+export function boardSource(name: string, size: "full" | "preview" = "full") {
+  const finish = isBoard(name) ? name.toLowerCase() : "forest";
+  return `/boards/${size === "preview" ? "previews/" : ""}${finish}.webp`;
+}
+
 export function pieceSource(
   set: string | undefined,
   color: string,

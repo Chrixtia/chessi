@@ -656,7 +656,7 @@ test("opening formation moves pieces before the first turn", async ({
   await expect(square("f3")).toBeEnabled();
   expect(await motion).toEqual(["queen", "knight"]);
 });
-test("spend gems on board and pawn styles and keep them after reload", async ({
+test("equip a free board and buy a pawn, then keep both after reload", async ({
   page,
 }) => {
   const { button } = ui(page);
@@ -668,17 +668,18 @@ test("spend gems on board and pawn styles and keep them after reload", async ({
   );
   await page.reload();
   await button("Shop").click();
-  await expect(button("Buy Eclipse for 500 gems")).toBeDisabled();
-  await button("Buy Aurora for 100 gems").click();
+  await expect(button("Equip Eclipse")).toBeEnabled();
+  await button("Equip Aurora").click();
   await expect(button("Aurora equipped")).toBeDisabled();
   await button("Buy Sapphire for 150 gems").click();
-  await expect(page.getByRole("status")).toHaveText("0 gems available");
+  await expect(page.getByRole("status")).toHaveText("100 gems available");
   await page.reload();
-  await expect(page.locator(".square.light").first()).toHaveCSS(
-    "background-color",
-    "rgb(205, 249, 239)",
+  await expect(button("Start")).toBeEnabled();
+  await expect(page.locator(".boardSurface")).toHaveAttribute(
+    "src",
+    "/boards/aurora.webp",
   );
-  await expect(page.getByTitle("Gems")).toHaveText("0Gems");
+  await expect(page.getByTitle("Gems")).toHaveText("100Gems");
   await button("Explore maps").click();
   await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
 });

@@ -128,15 +128,15 @@ test("the clock counts solver turns across reloads and ignores reply time", () =
   assert.equal(finish(loadProfile(JSON.stringify(old)), p).rating, 983);
 });
 test("shop charges only once and never spends Elo or XP", () => {
-  assert.equal(purchase(initial, "Aurora"), initial);
+  assert.equal(purchase(initial, "Jade"), initial);
   const win = finish({ ...initial, points: 180 }, p);
-  const bought = purchase(win, "Aurora");
-  assert.equal(bought.points, 84);
+  const bought = purchase(win, "Jade");
+  assert.equal(bought.points, 109);
   assert.equal(bought.rating, win.rating);
   assert.equal(bought.xp, win.xp);
   const another = finish(loadProfile(JSON.stringify(bought)), match(bought));
-  assert.deepEqual(another.owned, ["Aurora"]);
-  assert.equal(purchase(another, "Aurora"), another);
+  assert.deepEqual(another.owned, ["Jade"]);
+  assert.equal(purchase(another, "Jade"), another);
 });
 
 import {

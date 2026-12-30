@@ -50,6 +50,7 @@ import { Shop } from "../components/Shop";
 import {
   purchase,
   boards,
+  isBoard,
   pawnStyle,
   pieceSets,
   type Style,
@@ -136,7 +137,8 @@ export default function Home() {
   const [storageError, warn] = useState(false);
 
   const [ready, setReady] = useState(false);
-  const loading = useLoadingScreen(ready);
+  const launch = useLoadingScreen(ready);
+  const loading = launch !== "ready";
   const panel = useRef<HTMLDivElement>(null);
   const start = phase === "start";
   const dealing = start || phase === "deal";
@@ -314,13 +316,10 @@ export default function Home() {
   function choose(item: Style) {
     if (item === "Pine") return setProfile({ ...profile, pawn: undefined });
     if (item === "Merida") return setProfile({ ...profile, pieces: undefined });
-    if (item === "Forest") return setPrefs({ ...prefs, theme: item });
+    if (isBoard(item)) return setPrefs({ ...prefs, theme: item });
     const updated = purchase(profile, item);
     if (!updated.owned?.includes(item)) return;
-    if (item in boards) {
-      setProfile(updated);
-      setPrefs({ ...prefs, theme: item });
-    } else if (item in pieceSets) setProfile({ ...updated, pieces: item });
+    if (item in pieceSets) setProfile({ ...updated, pieces: item });
     else setProfile({ ...updated, pawn: item });
   }
   const skin = boards[prefs.theme as keyof typeof boards];
@@ -449,6 +448,7 @@ export default function Home() {
             </button>
           </header>
           <Board
+            theme={prefs.theme}
             set={profile.pieces}
             finishing={finishing}
             landed={landed}
@@ -668,14 +668,7 @@ export default function Home() {
                     setPrefs({ ...prefs, theme: e.target.value });
                   }}
                 >
-                  {[
-                    "Forest",
-                    "Ocean",
-                    "Walnut",
-                    ...Object.keys(boards).filter((t) =>
-                      profile.owned?.includes(t),
-                    ),
-                  ].map((t) => (
+                  {Object.keys(boards).map((t) => (
                     <option key={t}>{t}</option>
                   ))}
                 </select>
@@ -735,7 +728,9 @@ export default function Home() {
   );
   return (
     <>
-      {loading && <LoadingScreen year={year} />}
+      {loading && (
+        <LoadingScreen year={year} revealing={launch === "revealing"} />
+      )}
       {app}
     </>
   );

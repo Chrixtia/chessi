@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Check, Gem, ShoppingBag } from "lucide-react";
 import {
   boards,
+  boardSource,
   pawnStyle,
   pawns,
   pieceSets,
@@ -33,16 +34,8 @@ function Preview({ name, base }: { name: Style; base: string }) {
     const { src, filter } = pawnStyle(name);
     return <img className="pawnPreview" alt="" src={src} style={{ filter }} />;
   }
-  const { light, dark } = boards[name as keyof typeof boards] ?? {
-    light: "#eeeed2",
-    dark: "#779656",
-  };
   return (
-    <i
-      style={{
-        background: `conic-gradient(${light} 25%, ${dark} 0 50%, ${light} 0 75%, ${dark} 0) center/50% 50%`,
-      }}
-    />
+    <img className="boardPreview" src={boardSource(name, "preview")} alt="" />
   );
 }
 
@@ -96,7 +89,7 @@ export function Shop({
       </div>
       <div className="shopCatalog" ref={catalog} onScroll={trackCategory}>
         <p className="muted">
-          Buy once and equip instantly. Earn gems with clean solves.
+          All boards are free. Earn gems for piece sets and map pawns.
         </p>
         {groups.map(({ heading, base, items }) => {
           const selected =

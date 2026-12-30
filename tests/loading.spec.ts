@@ -34,16 +34,9 @@ for (const day of [1, 7, 8]) {
           visible: festive,
         });
         if (festive) await expect(launch).toHaveAttribute("data-year", "2027");
-        const knight = launch.locator(".launchKnight");
-        await expect(knight).toHaveCSS(
-          "background-image",
-          festive ? /gold\.webp/ : /green\.webp/,
-        );
-        await knight.evaluate(async (el) => {
-          const image = new Image();
-          image.src = getComputedStyle(el).backgroundImage.split('"')[1];
-          await image.decode();
-        });
+        await expect(launch.locator("strong")).toHaveText("Chessi");
+        await expect(launch.locator(".launchKnight")).toHaveCount(0);
+        await expect(launch.locator(".launchMeter")).toBeVisible();
         if (day === 1)
           expect(
             await launch.evaluate(
@@ -76,9 +69,7 @@ for (const day of [1, 7, 8]) {
   );
 }
 
-test("delayed equipped art holds the splash briefly and cannot trap the player", async ({
-  page,
-}) => {
+test("delayed equipped art cannot trap the player", async ({ page }) => {
   await page.addInitScript(
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, owned: ["Jade"], pieces: "Jade" },
@@ -108,4 +99,46 @@ test("delayed equipped art holds the splash briefly and cannot trap the player",
     .locator('.board img[src="/pieces/jade/wK.webp"]')
     .evaluate((el) => (el as HTMLImageElement).decode());
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
+});
+
+test("the splash fills for 2.5 seconds before the pieces land", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector(".launch[data-revealing]")) return;
+      performance.mark("reveal", {
+        detail: getComputedStyle(document.querySelector(".square .piece")!)
+          .animationName,
+      });
+      observer.disconnect();
+    });
+    observer.observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-revealing"],
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator(".launchMeter span")).toHaveCSS(
+    "animation-duration",
+    "2.5s",
+  );
+  const piece = page.locator(".square .piece").first();
+  await expect(page.locator(".launch")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
+    ),
+  ).toBe("launch-land");
+  const duration = await page.evaluate(
+    () => performance.measure("intro", "chessi-launch", "reveal").duration,
+  );
+  expect(duration).toBeGreaterThanOrEqual(2498);
+  expect(duration).toBeLessThan(3000);
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeEnabled();
+  await expect(piece).toHaveCSS("animation-name", "none");
 });

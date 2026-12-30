@@ -1,4 +1,4 @@
-"""Chessi's original chessmen, app icons and launch art. Run from repo root in Blender 4.3."""
+"""Chessi's original chessmen, app icons and firework mask. Run from repo root in Blender 4.3."""
 
 import os
 from functools import lru_cache
@@ -314,18 +314,6 @@ def render(path, size):
     b.ops.render.render(write_still=True)
 
 
-def platform(edge, face):
-    for z, width, h, col in [
-        (-7, 56, 5, edge),
-        (-4, 56, 2, "192034"),
-        (-2.5, 56, 2, face),
-        (-1, 54, 1.8, "243049"),
-    ]:
-        box((0, 0, z), (width, width, h), col, 0.93, pi / 4)
-    for x in [-1, 1]:
-        box((x * 18, 0, -0.1), (25.3, 25.3, 0.28), "40526c", 0.13, pi / 4)
-
-
 def burst():
     # A transparent radial ornament, tinted in CSS to match each world.
     clear()
@@ -351,19 +339,6 @@ def burst():
 
 
 def branding():
-    for name, body, trim, mane in [
-        ("gold", "f6a51b", "ffd977", "8b4114"),
-        ("green", "8fcf3d", "d1ff7d", "256444"),
-    ]:
-        clear()
-        knight(body, trim, mane)
-        camera(96, 19, 23, -13)
-        platform(mane, trim)
-        if os.getenv("SAVE"):
-            b.ops.wm.save_as_mainfile(
-                filepath=str(Path("art/launch-" + name + ".blend").resolve())
-            )
-        render("launch/" + name + ".webp", 512)
     clear()
     knight("99dc47", "dbff98", "35712b")
     camera(67, 27, 9, -10)

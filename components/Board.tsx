@@ -1,4 +1,4 @@
-import { pieceSource } from "../lib/shop";
+import { boardSource, pieceSource } from "../lib/shop";
 import { useState, useRef, useLayoutEffect } from "react";
 import { Chess, type Square } from "chess.js";
 import { sound } from "../lib/sound";
@@ -136,7 +136,21 @@ function arrange(
   };
 }
 
-export function Board({
+export function Board({ theme, ...props }: Props & { theme: string }) {
+  return (
+    <div className="board">
+      <img
+        className="boardSurface"
+        alt=""
+        src={boardSource(theme)}
+        draggable={false}
+      />
+      <Playfield {...props} />
+    </div>
+  );
+}
+
+function Playfield({
   set,
   game,
   finishing,
@@ -323,7 +337,7 @@ export function Board({
     <div
       {...annotations.events}
       ref={board}
-      className="board"
+      className="playfield"
       aria-label="Chessboard"
     >
       {squares.map((s, i) => {
@@ -334,6 +348,7 @@ export function Board({
           <button
             key={s}
             data-square={s}
+            style={{ "--file": i % 8 } as React.CSSProperties}
             aria-label={
               s +
               (piece
