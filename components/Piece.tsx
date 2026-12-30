@@ -13,7 +13,6 @@ export default function Piece({
   return (
     <img
       className="piece"
-      data-side={color}
       src={pieceSource(set, color, type)}
       alt=""
       width={50}

@@ -13,6 +13,7 @@ for name in monarch orbit fox panda bear; do
  convert "art/$name.png" -quality 96 "public/map/$name.webp"
 done
 SAMPLES=24 blender -b -t 4 --python-exit-code 1 -P art/studio.py
+blender -b -t 4 --python-exit-code 1 -P art/pieces.py
 blender -b -t 4 --python-exit-code 1 -P art/boards.py
 for style in alpine jade regal; do
   SET=$style SAVE=1 blender -b -t 4 --python-exit-code 1 -P art/collections3d.py
