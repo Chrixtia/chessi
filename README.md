@@ -20,6 +20,10 @@ npm run verify
 
 With an installed browser use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` instead. Set `SNAPSHOTS=./test-results/screens` for browser captures in separate desktop (1440 × 900) and mobile (390 × 844) folders. Verification checks types, replays all puzzle lines, tests scoring, builds the static export and exercises it in Chromium on port 3000. Use `npm start` after building to serve `out/`.
 
+## UI development
+
+The project includes three [UI Skills](https://github.com/ibelick/skills) under `.agents/skills`. Use `improve-ui` for read-only design reviews, `baseline-ui` for visual polish and `fixing-accessibility` for keyboard and screen reader support. The source revision is pinned in `skills-lock.json`. The skills are development resources and carry their own [MIT license](.agents/skills/LICENSE).
+
 ## Vercel
 
 Import this GitHub repository as a Next.js project with the repository root as the project directory. Keep the default npm installation and Next.js output detection. The build runs `npm run build`. Next exports static files to `out/`. No environment variables, functions, storage integrations or cross-origin isolation headers are required. Leave lifecycle scripts enabled. The postinstall script copies the single-threaded Stockfish worker, WebAssembly and license into the static assets.
@@ -29,7 +33,7 @@ Import this GitHub repository as a Next.js project with the repository root as t
 Choose **Start** and watch the opening move. Click or drag to play the best continuation. Chessi plays the opponent’s replies. An immediate alternative checkmate also wins.
 
 - The first wrong move or hint fails the puzzle immediately, resets the streak and charges one rating loss. You can keep practicing the line. Stockfish compares the move at depth 12 and gives feedback. A near miss, interrupted analysis or another mistake cannot change the result.
-- The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero points, XP and solves.
+- The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero points, XP and solves.
 - Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play.
 - The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Reloading restarts the line while preserving the puzzle, clock, hint count, penalty and practice status. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
 
@@ -47,7 +51,7 @@ change = q × V × (S − E)
 next RD = max(75, sqrt(V))
 ```
 
-Chessi starts at 1,000 with RD 350. The 75 floor keeps established updates near ±15 against equal puzzles. Older saves with history start at RD 75 and retain their rating subject to the floor. Changes round to whole points with minimum magnitude 1 and a rating floor of 100. There is no inactivity adjustment. Rating continues to adapt after placement. Five results give a rough estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
+Chessi starts at 1,000 with RD 350. The 75 floor keeps established updates near ±15 against equal puzzles. Older saves with history start at RD 75 and retain their rating subject to the floor. Changes round to whole points with minimum magnitude 1 and a rating floor of 100. There is no inactivity adjustment. Rating continues to adapt after placement. Rated results then show your previous and current Elo together whenever your rating changes. Five results give a rough estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
 
 ### Rewards and progression
 

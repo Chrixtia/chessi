@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Board } from "../components/Board";
 import Piece from "../components/Piece";
+import { EloChange, RatingProgress, Rewards } from "../components/ScoreChange";
 import { Journey } from "../components/Journey";
 import { lapXP, maxLevel, progress, worlds } from "../lib/trail";
 import { Stats, Level } from "../components/Profile";
@@ -292,9 +293,12 @@ export default function Home() {
     setProfile(updated);
     setPhase("ended");
   }
+  // Preview the exact state the button will apply. Only the first hint costs Elo.
+  const hinted = phase === "play" ? assist(profile, p, true) : undefined;
+  const firstHint = hinted && !practice && !failed;
   function giveHint() {
-    if (phase !== "play") return;
-    setProfile(assist(profile, p, true));
+    if (!hinted) return;
+    setProfile(hinted);
     setHint(profile.attempt?.hints ? "move" : "idea");
   }
   function choose(item: Item | "Pine") {
@@ -329,17 +333,11 @@ export default function Home() {
     }
     if (analyzing)
       return ["Checking your move…", "Stockfish is analyzing locally."];
-    if (missed)
-      return [
-        practice ? "Try again" : "Failed · " + profile.penalty + " Elo",
-        feedback,
-      ];
+    if (missed) return ["Try again", feedback];
     if (replying) return ["Good move!", "Watch for the reply."];
-    const title = failed
-      ? "Failed · " + profile.penalty + " Elo"
-      : turn + " to move";
-    if (hint === "move") return [title, showMove(p.moves[index])];
-    if (hint === "idea") return [title, clue(game, p.moves[index])];
+    const title = turn + " to move";
+    if (hint === "move") return ["Best move", showMove(p.moves[index])];
+    if (hint === "idea") return ["Hint", clue(game, p.moves[index])];
     return [
       title,
       index > 1 ? "Keep going. Find the next move." : "Find the best move.",
@@ -358,9 +356,12 @@ export default function Home() {
           : "Puzzle solved!";
   const reward = practice
     ? "Unrated retry · No rewards"
-    : result
-      ? `${result.delta >= 0 ? "+" : ""}${result.delta} Elo · +${result.points} points · +${result.xp} XP`
-      : "";
+    : result && (
+        <>
+          <EloChange delta={result.delta} />
+          <Rewards points={result.points} xp={result.xp} />
+        </>
+      );
   return (
     <main
       className={map ? "mapPage" : "app " + prefs.theme}
@@ -379,12 +380,16 @@ export default function Home() {
           xp={profile.xp}
           gain={gain}
           title={ended ? resultTitle : "Your journey"}
-          placement={
-            ended && !practice && played <= placementSize
-              ? placing
-                ? `Placement ${played} of ${placementSize}`
-                : `Estimated puzzle Elo · ${profile.rating.toLocaleString("en-US")}`
-              : undefined
+          ratingProgress={
+            ended &&
+            !practice &&
+            result && (
+              <RatingProgress
+                played={played}
+                rating={profile.rating}
+                delta={result.delta}
+              />
+            )
           }
           retry={
             ended ? () => transition(() => next(retry(profile, p))) : undefined
@@ -470,12 +475,18 @@ export default function Home() {
             </section>
             <section className="console">
               <div className="training">
-                <span>
-                  {practice
-                    ? "Unrated retry"
-                    : start
-                      ? "Chess puzzles"
-                      : "#" + p.id + " · " + p.rating + " Elo"}
+                <span aria-live="polite" aria-atomic="true">
+                  {practice ? (
+                    "Unrated retry"
+                  ) : start ? (
+                    "Chess puzzles"
+                  ) : profile.assisted ? (
+                    <>
+                      Failed <EloChange delta={profile.penalty} />
+                    </>
+                  ) : (
+                    "#" + p.id + " · " + p.rating + " Elo"
+                  )}
                 </span>
                 <span>
                   {start ? (
@@ -490,14 +501,19 @@ export default function Home() {
 
               <div className="feedback" ref={panel} aria-live="polite">
                 <span
-                  className={"turnDisc " + (missed || failed ? "miss" : "")}
+                  className="turnDisc"
+                  data-miss={missed}
+                  data-hint={!!hint}
+                  aria-hidden="true"
                 >
                   {start ? (
                     <Star fill="#ffcd54" color="#ffcd54" />
                   ) : analyzing ? (
                     <LoaderCircle className="motion-safe:animate-spin" />
-                  ) : missed || failed ? (
+                  ) : missed ? (
                     <X />
+                  ) : hint ? (
+                    <Lightbulb />
                   ) : (
                     <Piece type="p" color={black ? "b" : "w"} />
                   )}
@@ -534,9 +550,30 @@ export default function Home() {
                   className="primary"
                   disabled={!ready || busy || hint === "move"}
                   onClick={giveHint}
+                  aria-label="Hint"
+                  aria-describedby="hint-effect"
                 >
-                  <Lightbulb />
+                  <Lightbulb aria-hidden="true" />
                   Hint
+                  {firstHint && (
+                    <span className="hintCost">
+                      {hinted.penalty
+                        ? "−" + Math.abs(hinted.penalty) + " Elo"
+                        : "Fails puzzle"}
+                    </span>
+                  )}
+                  <span className="sr-only" id="hint-effect">
+                    {practice
+                      ? "Unrated practice."
+                      : firstHint
+                        ? hinted.penalty
+                          ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
+                          : "Fails the puzzle. Elo stays at the minimum."
+                        : failed
+                          ? "No further rating loss."
+                          : "Wait for your turn."}
+                    {hint === "move" && " The move is already shown."}
+                  </span>
                 </button>
               )}
               {!start && canPass(profile, p) && (

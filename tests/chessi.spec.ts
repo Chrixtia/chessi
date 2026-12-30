@@ -94,7 +94,9 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await snap("04-continuation");
   await expect(square("f7")).toBeEnabled();
   await square("f7").dragTo(square("d7"));
-  await expect(page.getByText("+170 Elo · +20 points · +25 XP")).toBeVisible();
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+170 Elo");
+  await expect(page.locator(".mapCard")).toContainText("+20 points");
+  await expect(page.locator(".mapCard")).toContainText("+25 XP");
   await expect(button("Stage 2 current")).toBeVisible();
   if (capture) {
     await page.clock.runFor(830);
@@ -223,7 +225,8 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.getByText("-181 Elo · +0 points · +0 XP")).toBeVisible();
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".mapCard")).not.toContainText("+0");
   await page.waitForTimeout(1300);
   await expect(button("Stage 1 current")).toBeVisible();
   await expect(page.locator(".mapXP")).toContainText("0 / 25 XP");
@@ -559,7 +562,8 @@ test("closing during engine analysis preserves the first miss", async ({
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.getByText("-181 Elo · +0 points · +0 XP")).toBeVisible();
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−181 Elo");
+  await expect(page.locator(".mapCard")).not.toContainText("+0");
 });
 
 test("engine fallback lets the player retry", async ({ page }) => {
@@ -689,7 +693,9 @@ test("a longer solve keeps Elo but earns fewer points and XP on the same puzzle"
     new Date(await page.evaluate(() => Date.now() + 120000)),
   );
   await solve();
-  await expect(page.getByText("+170 Elo · +12 points · +15 XP")).toBeVisible();
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+170 Elo");
+  await expect(page.locator(".mapCard")).toContainText("+12 points");
+  await expect(page.locator(".mapCard")).toContainText("+15 XP");
 });
 
 test("the next world's flag travels to its first stage and the crosshair returns", async ({
@@ -728,11 +734,16 @@ test("Pass appears after two hints and advances without a second penalty or a re
 }) => {
   const { start, button, square } = ui(page);
   await start();
+  await expect(button("Hint")).toHaveAccessibleDescription(/181 Elo/);
   const pass = button("Pass");
   await expect(pass).toHaveCount(0);
   await button("Hint").click();
   await expect(pass).toHaveCount(0);
+  await expect(page.locator(".training .eloChange")).toHaveText("−181 Elo");
+  await expect(button("Hint")).toHaveAccessibleDescription(/no further/i);
   await button("Hint").click();
+  await expect(page.locator(".training .eloChange")).toHaveText("−181 Elo");
+  await expect(page.getByRole("heading", { name: "Best move" })).toBeVisible();
   await expect(pass).toBeEnabled();
   await expect
     .poll(() =>
@@ -762,12 +773,12 @@ test("Pass appears after two hints and advances without a second penalty or a re
     )
     .toBe(819);
   await button("Statistics").click();
-  await expect(page.locator("summary")).toContainText(
-    "#slBiS · failed (passed)",
-  );
+  await expect(page.locator("summary")).toContainText("#slBiS");
+  await expect(page.locator("summary")).toContainText("Failed (pass)");
+  await expect(page.locator("summary .eloChange")).toHaveText("−181 Elo");
   await expect(page.locator(".summary").first()).toContainText("Solved 0");
   await page.locator("summary").click();
-  await expect(page.locator("details")).toContainText("+0 points · +0 XP");
+  await expect(page.locator("details")).toContainText("No rewards");
 });
 
 test("five placements include a pass and ignore a replay", async ({ page }) => {
@@ -781,8 +792,11 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
   const first = await saved();
   await button("Retry").click();
   await expect(page.getByText("Unrated retry")).toBeVisible();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(button("Hint")).not.toContainText("Elo");
   await solve();
   await expect(page.getByText("Practice complete")).toBeVisible();
+  await expect(page.locator(".eloChange")).toHaveCount(0);
   expect(await saved()).toEqual(first);
   for (let i = 2; i <= 5; i++) {
     await button("Next puzzle").click();
@@ -794,7 +808,7 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
       );
     }
     await button("Hint").click();
-    await expect(page.locator(".feedback")).toContainText("Failed");
+    await expect(page.locator(".training")).toContainText("Failed");
     await button("Hint").click();
     await button("Pass").click();
     await expect(button("Next puzzle")).toBeEnabled();
@@ -813,4 +827,52 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
   await expect(page.getByTitle("Puzzle Elo")).toContainText(
     final.rating.toLocaleString("en-US"),
   );
+});
+
+test("rated losses reconcile the displayed totals and the floor shows no change", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = ui(page);
+  const history = ["slBiS", "KxNQA", "06YCj", "I4Cm8", "nX5OX"].map((id) => ({
+    id,
+    outcome: "clean",
+    delta: 15,
+    points: 20,
+    xp: 25,
+  }));
+  await page.goto("/");
+  for (const rating of [1500, 100]) {
+    await expect(button("Start")).toBeEnabled();
+    await page.evaluate(
+      (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+      { ...initial, history, rating, streak: 5, solved: 5 },
+    );
+    await page.reload();
+    await button("Start").click();
+    await expect(button("Hint")).toBeEnabled();
+    const cost = await page.locator(".hintCost").innerText();
+    await button("Hint").click();
+    await button("Hint").click();
+    await button("Pass").click();
+    await expect(button("Next puzzle")).toBeEnabled();
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("chessi.v1")!),
+    );
+    const card = page.locator(".mapCard");
+    if (rating === 100) {
+      expect(cost).toBe("Fails puzzle");
+      await expect(card.locator(".eloChange")).toHaveText("Elo unchanged");
+      await expect(card).not.toContainText("−0");
+    } else {
+      expect(saved.rating).toBeLessThan(rating);
+      expect(cost).toBe(`−${rating - saved.rating} Elo`);
+      await expect(card.locator(".eloChange")).toHaveText(cost);
+      await expect(card.locator(".ratingProgress")).toContainText("1,500");
+      await expect(card.locator(".ratingProgress")).toContainText(
+        saved.rating.toLocaleString("en-US"),
+      );
+    }
+    await page.reload();
+  }
 });

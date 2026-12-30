@@ -7,6 +7,7 @@ import {
   History,
   Cpu,
 } from "lucide-react";
+import { EloChange, Rewards } from "./ScoreChange";
 import { levelProgress, maxLevel } from "../lib/trail";
 import { placementSize, type Profile } from "../lib/game";
 export function Scores({ s }: { s: Profile }) {
@@ -120,20 +121,25 @@ export function Stats({ s }: { s: Profile }) {
         .map((r, i) => (
           <details key={i}>
             <summary>
-              #{r.id} · {r.outcome === "skipped" ? "passed" : r.outcome}
-              {r.passed && " (passed)"}{" "}
-              <b>
-                {r.delta > 0 ? "+" : ""}
-                {r.delta} Elo
-              </b>
+              <span className="historyLabel">
+                <b>#{r.id}</b>
+                <span>
+                  {r.passed
+                    ? "Failed (pass)"
+                    : r.outcome === "skipped"
+                      ? "Passed"
+                      : r.outcome}
+                </span>
+              </span>
+              <EloChange delta={r.delta} />
             </summary>
             <p>
-              +{r.points} points · +{r.xp} XP
+              <Rewards points={r.points} xp={r.xp} />
             </p>
             {r.seconds !== undefined && (
               <p>
                 {r.puzzleRating} Elo puzzle · {r.seconds}s · {r.mistakes}{" "}
-                mistakes
+                {r.mistakes === 1 ? "mistake" : "mistakes"}
               </p>
             )}
             {r.evaluation && <p>Stockfish · {r.evaluation}</p>}

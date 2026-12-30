@@ -37,6 +37,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+summary:focus-visible,
 a:focus-visible {
   outline: 3px solid #ffd878;
   outline-offset: 2px;
@@ -282,10 +283,40 @@ details {
   text-decoration: underline;
 }
 summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   cursor: pointer;
+  list-style: none;
 }
-summary b {
-  float: right;
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+details[open] summary::before {
+  transform: rotate(135deg);
+}
+.historyLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  flex: 1;
+}
+.historyLabel span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.historyLabel span::first-letter {
+  text-transform: uppercase;
 }
 details p {
   color: var(--muted);
@@ -456,7 +487,7 @@ aside {
   flex: 1;
 }
 .training,
-.training span {
+.training > span {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -468,7 +499,7 @@ aside {
   font-weight: 650;
   padding-bottom: 3cqw;
 }
-.training svg {
+.training > span > svg {
   color: var(--lime);
 }
 .training time {
@@ -524,13 +555,71 @@ aside .controls .tool {
 .turnDisc .piece {
   width: 88%;
 }
-.turnDisc.miss {
+.turnDisc[data-miss="true"] {
   background: #623e3f;
   color: #ffa792;
 }
-.turnDisc.won {
-  background: #405534;
+.turnDisc[data-hint="true"] {
+  background: #51412c;
+  color: #ffdb91;
+}
+.turnDisc[data-hint="true"] svg {
+  width: 56%;
+  height: auto;
+}
+.hintCost {
+  background: #24341e20;
+  font-size: clamp(12px, 3.6cqw, 16px);
+  padding: 3px 7px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.scoreButton,
+.hintCost,
+.resultSummary,
+.mapXP,
+.scores,
+.summary,
+details {
+  font-variant-numeric: tabular-nums;
+}
+.eloChange,
+.rewards,
+.rewards > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 4px;
+}
+.eloChange {
+  font: 850 14px/1.3 var(--round);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #ffffff14;
+  color: var(--text);
+}
+.eloChange[data-direction="loss"] {
+  background: #623e3f;
+  color: #ffb9aa;
+}
+.eloChange[data-direction="gain"] {
+  background: #354d35;
   color: #b6e780;
+}
+.rewards {
+  gap: 12px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.rewards svg {
+  color: #81daff;
+}
+.rewards span + span svg {
+  color: #ffdc79;
+}
+.noRewards {
+  color: #c6d0ca;
 }
 .controls {
   margin-top: 5cqw;
@@ -1071,9 +1160,54 @@ dialog .tool svg {
 .mapCard .tool {
   height: 46px;
 }
-.mapCard .placement {
+.feedback h2,
+.resultSummary h2 {
+  text-wrap: balance;
+}
+.feedback p {
+  text-wrap: pretty;
+}
+.resultSummary p,
+.mapCard .ratingProgress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.resultSummary p:has(.eloChange) {
+  margin-top: 8px;
+}
+.mapCard .ratingProgress {
+  margin-top: 4px;
   color: #ffdc79;
   font-size: 15px;
+}
+.placementSteps {
+  display: flex;
+  gap: 4px;
+}
+.placementSteps i {
+  width: 14px;
+  height: 5px;
+  border-radius: 4px;
+  background: #ffffff38;
+}
+.placementSteps i[data-complete="true"] {
+  background: currentColor;
+}
+@container (max-width: 310px) {
+  .resultSummary p,
+  .resultSummary .eloChange {
+    font-size: 13px;
+  }
+  .resultSummary p,
+  .rewards {
+    gap: 6px;
+  }
+  .resultSummary .eloChange svg {
+    display: none;
+  }
 }
 .mapCard .tool.retry {
   width: auto;
@@ -1264,6 +1398,10 @@ dialog .tool svg {
     text-align: left;
     align-items: center;
     padding: 20px 26px;
+  }
+  .resultSummary p,
+  .mapCard .ratingProgress {
+    justify-content: flex-start;
   }
   .mapCard:has(.retry) {
     grid-template-columns: 1fr 390px;

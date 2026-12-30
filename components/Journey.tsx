@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from "react";
 import {
   ArrowRight,
   RotateCcw,
@@ -37,7 +43,7 @@ export function Journey({
   gain,
   title,
   reward,
-  placement,
+  ratingProgress,
   retry,
   next,
   stats,
@@ -46,8 +52,8 @@ export function Journey({
   xp: number;
   gain: number;
   title: string;
-  reward: string;
-  placement?: string;
+  reward: ReactNode;
+  ratingProgress?: ReactNode;
   retry?: () => void;
   next: () => void;
   stats: () => void;
@@ -337,10 +343,14 @@ export function Journey({
               </div>
             </div>
             <div className="mapCard">
-              <div>
+              <div
+                className="resultSummary"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
-                {placement && (
-                  <strong className="placement">{placement}</strong>
+                {ratingProgress && (
+                  <strong className="ratingProgress">{ratingProgress}</strong>
                 )}
                 <p>{reward}</p>
               </div>
