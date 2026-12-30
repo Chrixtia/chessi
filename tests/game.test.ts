@@ -287,3 +287,11 @@ test("adaptive placement lowers modelled error across all 32 result sequences", 
   }
   assert.ok(meanError(true) < meanError(false));
 });
+
+test("a loss cannot raise a legacy rating below the new floor", () => {
+  const old = loadProfile(JSON.stringify({ ...initial, rating: 70 }));
+  assert.equal(old.rating, 100);
+  const lost = finish(assist(old, p), p);
+  assert.ok(lost.rating <= old.rating);
+  assert.equal(lost.history[0].delta, 0);
+});

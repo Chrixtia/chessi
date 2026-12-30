@@ -78,6 +78,7 @@ export function expectedScore(player: number, puzzle: number) {
 
 export const placementSize = 5;
 const q = Math.LN10 / 400;
+const minRating = 100;
 const minDeviation = 75;
 const maxDeviation = 350;
 
@@ -91,7 +92,7 @@ function rate(s: Profile, p: Puzzle, score: 0 | 1) {
   const deviation = Math.max(minDeviation, Math.sqrt(variance));
   const change = q * variance * (score - expected);
   const delta = (score ? 1 : -1) * Math.max(1, Math.round(Math.abs(change)));
-  return { rating: Math.max(100, s.rating + delta), deviation };
+  return { rating: Math.max(minRating, s.rating + delta), deviation };
 }
 
 // Only the solver's turns run the clock. Persist the running timestamp so
@@ -228,6 +229,8 @@ export function loadProfile(raw: string | null): Profile {
         p.attempt = { id: match(p).id, elapsed: 0, mistakes: 0 };
         p.rating += p.penalty;
       }
+      // Apply the floor during migration so a later loss cannot grant Elo.
+      p.rating = Math.max(minRating, p.rating);
       return p;
     }
   } catch {}

@@ -746,6 +746,9 @@ test("Pass appears after two hints and advances without a second penalty or a re
   await pass.click();
   await expect(page.getByText("Puzzle failed")).toBeVisible();
   await expect(button("Retry")).toBeVisible();
+  expect(
+    await button("Retry").evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await button("Next puzzle").click();
   await expect(button("Hint")).toBeEnabled();
   await expect(pass).toHaveCount(0);

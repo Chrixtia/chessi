@@ -1075,7 +1075,7 @@ dialog .tool svg {
   color: #ffdc79;
   font-size: 15px;
 }
-.mapCard .retry {
+.mapCard .tool.retry {
   width: auto;
   gap: 4px;
   padding-inline: 10px;

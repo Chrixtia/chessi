@@ -47,7 +47,7 @@ change = q × V × (S − E)
 next RD = max(75, sqrt(V))
 ```
 
-Chessi starts at 1,000 with RD 350. The 75 floor keeps established updates near ±15 against equal puzzles. Older saves with history retain their rating and start at RD 75. Changes round to whole points with minimum magnitude 1 and a rating floor of 100. There is no inactivity adjustment. Rating continues to adapt after placement. Five results give a rough estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
+Chessi starts at 1,000 with RD 350. The 75 floor keeps established updates near ±15 against equal puzzles. Older saves with history start at RD 75 and retain their rating subject to the floor. Changes round to whole points with minimum magnitude 1 and a rating floor of 100. There is no inactivity adjustment. Rating continues to adapt after placement. Five results give a rough estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
 
 ### Rewards and progression
 
