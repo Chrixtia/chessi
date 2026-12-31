@@ -1,3 +1,4 @@
+export const defaultMotion = "full";
 export const motionQuery = "(prefers-reduced-motion: reduce)";
 
 // The launch script resolves the same setting before the first paint.

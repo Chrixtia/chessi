@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seededProfile } from "./fixture";
+import { seededProfile, seedMotion } from "./fixture";
 
 function controls(page: Page) {
   return {
@@ -74,7 +74,7 @@ test("offline restart loads unseen scenery, Stockfish and saved play", async ({
   page,
   context,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   await page.goto("/");
   const { button, square } = controls(page);
   await button("Settings").click();

@@ -41,7 +41,7 @@ No account required. Your browser saves your progress, purchases and settings on
 | **Maps** | Follow your pawn through 15 worlds, each with 20 stages. Swipe down or scroll up to look ahead. Use the crosshair to return to your pawn. |
 | **Shop** | Spend gems on eight map pawns or matching Alpine, Jade and Regal chess sets. Rotate a 3D preview before buying. All eleven board colors are free. |
 | **Statistics** | Inspect the last 30 completed ratings with a pointer or the arrow keys. Expand a recent result to review time, mistakes, rewards and engine feedback. |
-| **Settings** | Choose the board color, coordinates, sound and animation level. The New Year theme runs from December 30 through January 7 in local time. |
+| **Settings** | Animations default to **Full**. Choose **Reduced** for less motion or **Use device setting** to follow your system preference. You can also change the board color, coordinates and sound. The New Year theme runs from December 30 through January 7 in local time. |
 
 ## Puzzle Elo
 

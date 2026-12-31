@@ -1,4 +1,4 @@
-import { seededProfile } from "./fixture";
+import { seededProfile, seedMotion } from "./fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { initial, match } from "../lib/game";
 import { worlds } from "../lib/trail";
@@ -606,7 +606,7 @@ test("engine fallback lets the player retry", async ({ page }) => {
 test("an older failed save keeps its existing XP with reduced motion", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   await page.addInitScript(
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, xp: 20, assisted: true, penalty: -17 },
@@ -809,7 +809,7 @@ test("Pass appears after two hints and advances without a second penalty or a re
 });
 
 test("five placements include passes and ignore a replay", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { start, solve, button } = ui(page);
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
@@ -862,7 +862,7 @@ test("five placements include passes and ignore a replay", async ({ page }) => {
 test("rated losses reconcile the displayed totals and the floor shows no change", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = ui(page);
   const history = ["slBiS", "KxNQA", "06YCj", "I4Cm8", "nX5OX"].map((id) => ({
     id,

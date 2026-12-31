@@ -1,4 +1,4 @@
-import { seededProfile } from "./fixture";
+import { seededProfile, seedMotion } from "./fixture";
 import { test, expect } from "@playwright/test";
 
 test.use({ storageState: seededProfile });
@@ -6,7 +6,7 @@ test.use({ storageState: seededProfile });
 test("sound follows actions, respects mute across reloads and resumes on demand", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   // Count sources on the real Web Audio graph, including keyboard actions.
   await page.addInitScript(() => {
     const ramp = AudioParam.prototype.linearRampToValueAtTime;

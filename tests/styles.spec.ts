@@ -1,4 +1,4 @@
-import { seededProfile } from "./fixture";
+import { seededProfile, seedMotion } from "./fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { initial, finish, match, assist } from "../lib/game";
 
@@ -51,7 +51,7 @@ test("home shows the current world, stage and adaptive placement guidance", asyn
 test("short screens retain level progress and both hints leave room for Pass", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = controls(page);
   await page.goto("/");
   await button("Start").click();
@@ -456,6 +456,7 @@ test("statistics animate on open and keep the full history scrollable without a 
   page,
 }) => {
   const { button } = controls(page);
+  await seedMotion(page, "system");
   let player = initial;
   for (let i = 0; i < 12; i++) player = finish(player, match(player));
   await page.addInitScript((s) => {
@@ -494,6 +495,7 @@ test("statistics animate on open and keep the full history scrollable without a 
   await expect(oldest).toBeInViewport();
   await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   await page.evaluate(() => performance.clearMarks());
   await button("Statistics").click();
   await expect(elo).toHaveText(player.rating.toLocaleString("en-US"));
@@ -503,7 +505,7 @@ test("statistics animate on open and keep the full history scrollable without a 
 test("short landscape result map keeps the pawn clear of the controls", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = controls(page);
   await page.goto("/");
   for (const action of ["Start", "Hint", "Hint", "Pass"])
@@ -520,7 +522,7 @@ test("short landscape result map keeps the pawn clear of the controls", async ({
 test("home and statistics use the same flame colors as a streak builds", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = controls(page);
   await page.goto("/");
   for (const [streak, color] of [
@@ -548,7 +550,7 @@ test("home and statistics use the same flame colors as a streak builds", async (
   }
 });
 
-test("Full animations override reduced device motion across reload and animate Pass without native transitions", async ({
+test("Full is the default even on reduced-motion devices and animates Pass after reload", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -565,10 +567,10 @@ test("Full animations override reduced device motion across reload and animate P
   await page.goto("/");
   const flame = page.locator(".flameBody").first();
   await expect(button("Start")).toBeEnabled();
-  await expect(flame).toHaveCSS("animation-name", "none");
-  await button("Settings").click();
-  await page.getByLabel("Animations").selectOption("full");
   await expect(flame).toHaveCSS("animation-name", "flicker");
+  await expect(button("Enable animations")).toBeHidden();
+  await button("Settings").click();
+  await expect(page.getByLabel("Animations")).toHaveValue("full");
   await page.reload();
   await expect(button("Start")).toBeEnabled();
   expect(
@@ -619,6 +621,7 @@ test("Full animations override reduced device motion across reload and animate P
 test("the home screen can enable full motion when the browser asks for reduced motion", async ({
   page,
 }) => {
+  await seedMotion(page, "system");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { button } = controls(page);
   await page.goto("/");
@@ -636,6 +639,8 @@ test("the home screen can enable full motion when the browser asks for reduced m
   await expect(page.getByLabel("Animations")).toHaveValue("full");
   await page.getByLabel("Animations").selectOption("reduced");
   await button("Close").click();
+  await page.reload();
+  await expect(button("Start")).toBeEnabled();
   await expect(enable).toBeHidden();
   await expect(page.locator(".flameBody").first()).toHaveCSS(
     "animation-name",

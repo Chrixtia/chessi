@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { initial } from "../lib/game";
+import { seedMotion } from "./fixture";
 
 for (const day of [-1, 1, 7, 8]) {
   test(
@@ -13,7 +14,8 @@ for (const day of [-1, 1, 7, 8]) {
       });
       await page.clock.setFixedTime(new Date(2027, 0, day, 10));
       const festive = day <= 7;
-      if (day === 1) await page.emulateMedia({ reducedMotion: "reduce" });
+      if (day === 1) await seedMotion(page, "reduced");
+      if (day === 7) await page.emulateMedia({ reducedMotion: "reduce" });
       // Hold the app bundle to inspect the actual exported HTML before React.
       let release!: () => void;
       const scripts = new Promise<void>((done) => {
