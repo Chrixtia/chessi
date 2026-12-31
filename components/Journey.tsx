@@ -21,6 +21,8 @@ import {
   ChartColumn,
   Gem,
 } from "lucide-react";
+import type { Result } from "../lib/game";
+import { EloChange, Rewards } from "./ScoreChange";
 import { Fireworks } from "./NewYear";
 import { sound } from "../lib/sound";
 import { gsap } from "gsap";
@@ -64,7 +66,7 @@ export function Journey({
   xp,
   gain,
   title,
-  reward,
+  result,
   ratingProgress,
   home,
   retry,
@@ -77,11 +79,11 @@ export function Journey({
   xp: number;
   gain: number;
   title: string;
-  reward: ReactNode;
+  result?: Result;
   ratingProgress?: ReactNode;
-  home?: () => void;
+  home: () => void;
   retry?: () => void;
-  next: () => void;
+  next?: () => void;
   stats: () => void;
 }) {
   const active = progress(xp);
@@ -328,6 +330,14 @@ export function Journey({
               )}
             </div>
             <div className="mapTop">
+              <button
+                data-sound="close"
+                onClick={home}
+                aria-label={next ? "Home" : "Back to start"}
+                title="Home"
+              >
+                <House size={20} />
+              </button>
               <div className="worldTitle">
                 <button
                   data-sound="travel"
@@ -341,11 +351,42 @@ export function Journey({
                   <ChevronLeft />
                 </button>
                 <div>
-                  <small>
-                    <Flag size={14} /> Map {world + 1} of {worlds.length}
-                    {active.lap > 0 ? " · Lap " + (active.lap + 1) : ""}
-                  </small>
                   <h2 key={name}>{name}</h2>
+                  <div className="mapInfo">
+                    {active.lap > 0 && <span>Lap {active.lap + 1} · </span>}
+                    {selected === undefined &&
+                      world === active.world &&
+                      !(crossing && jump < 1) && (
+                        <span title={`Map ${world + 1} of ${worlds.length}`}>
+                          Map {world + 1} ·{" "}
+                        </span>
+                      )}
+                    <span role="status">
+                      {selected !== undefined ? (
+                        "Stage " +
+                        ((selected % stages) + 1) +
+                        " · " +
+                        (selected > active.step
+                          ? selectedXP - xp + " XP to unlock"
+                          : selected === active.step
+                            ? "Current"
+                            : "Complete")
+                      ) : jump < 1 && crossing ? (
+                        worlds[previous.world][0] +
+                        " → " +
+                        worlds[active.world][0]
+                      ) : world > active.world ? (
+                        <>
+                          <LockKeyhole size={15} />
+                          {xpAt(world) - localXP} XP to unlock
+                        </>
+                      ) : world < active.world ? (
+                        "Map complete"
+                      ) : (
+                        "Stage " + (level + 1) + " of " + stages
+                      )}
+                    </span>
+                  </div>
                 </div>
                 <button
                   data-sound="travel"
@@ -355,54 +396,38 @@ export function Journey({
                   <ChevronRight />
                 </button>
               </div>
-              <div className="mapInfo">
-                {home && (
-                  <button
-                    className="mapHome"
-                    data-sound="close"
-                    onClick={home}
-                    aria-label="Home"
-                  >
-                    <House size={19} /> <span>Home</span>
-                  </button>
-                )}
-                <div className="mapStatus" role="status">
-                  {selected !== undefined ? (
-                    "Stage " +
-                    ((selected % stages) + 1) +
-                    " · " +
-                    (selected > active.step
-                      ? selectedXP - xp + " XP to unlock"
-                      : selected === active.step
-                        ? "Current"
-                        : "Complete")
-                  ) : jump < 1 && crossing ? (
-                    worlds[previous.world][0] + " → " + worlds[active.world][0]
-                  ) : world > active.world ? (
-                    <>
-                      <LockKeyhole size={15} />
-                      {xpAt(world) - localXP} XP to unlock
-                    </>
-                  ) : world < active.world ? (
-                    "Map complete"
-                  ) : (
-                    "Stage " + (level + 1) + " of " + stages
-                  )}
-                </div>
-              </div>
+              <button
+                data-sound="open"
+                aria-label="Statistics"
+                title="Statistics"
+                onClick={stats}
+              >
+                <ChartColumn size={21} />
+              </button>
             </div>
             <div className="mapCard">
-              <div
-                className="resultSummary"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
-                {ratingProgress && (
-                  <strong className="ratingProgress">{ratingProgress}</strong>
-                )}
-                <p>{reward}</p>
-              </div>
+              {next && (
+                <div
+                  className="resultSummary"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  <div>
+                    <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
+                    {result && <EloChange delta={result.delta} />}
+                  </div>
+                  <div>
+                    {ratingProgress ? (
+                      <span className="ratingProgress">{ratingProgress}</span>
+                    ) : (
+                      <span>Unrated retry</span>
+                    )}
+                    {result && (result.points > 0 || result.xp > 0) && (
+                      <Rewards points={result.points} xp={result.xp} />
+                    )}
+                  </div>
+                </div>
+              )}
               <div
                 className="mapXP"
                 onAnimationStart={(e) => {
@@ -425,16 +450,20 @@ export function Journey({
                   {jump < 1 ? squareCost(previous.world) : active.remainder} /{" "}
                   {jump < 1 ? squareCost(previous.world) : tileXP} XP
                 </span>
-              </div>
-              <div className="controls">
                 <button
-                  className="primary"
-                  data-sound={retry ? "start" : "close"}
-                  onClick={next}
+                  data-sound="travel"
+                  aria-label="Find my pawn"
+                  title="Find my pawn"
+                  onClick={() => travel(current)}
                 >
-                  {retry ? "Next puzzle" : "Back to start"} <ArrowRight />
+                  <Crosshair size={19} />
                 </button>
-                {retry && (
+              </div>
+              {next && retry && (
+                <div className="controls">
+                  <button className="primary" data-sound="start" onClick={next}>
+                    Next puzzle <ArrowRight />
+                  </button>
                   <button
                     className="tool retry"
                     data-sound="retry"
@@ -443,25 +472,8 @@ export function Journey({
                   >
                     <RotateCcw /> Retry
                   </button>
-                )}
-                <button
-                  className="tool"
-                  data-sound="travel"
-                  aria-label="Find my pawn"
-                  title="Find my pawn"
-                  onClick={() => travel(current)}
-                >
-                  <Crosshair />
-                </button>
-                <button
-                  className="tool"
-                  data-sound="open"
-                  aria-label="Statistics"
-                  onClick={stats}
-                >
-                  <ChartColumn />
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           </section>
         </div>

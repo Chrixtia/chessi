@@ -40,7 +40,10 @@ export function RatingChart({ s }: { s: Profile }) {
             <span>{label}</span>
             <b>{ratings[index]} Elo</b>
           </div>
-          <div className="plot">
+          <div
+            className="plot"
+            data-inspected={selected !== undefined || undefined}
+          >
             <svg
               viewBox="0 0 380 132"
               role="img"
@@ -64,8 +67,14 @@ export function RatingChart({ s }: { s: Profile }) {
                   />
                 </g>
               ))}
-              <path d={path + " V106 H52 Z"} fill="url(#area)" />
               <path
+                className="chartArea"
+                d={path + " V106 H52 Z"}
+                fill="url(#area)"
+              />
+              <path
+                className="chartLine"
+                pathLength="1"
                 d={path}
                 fill="none"
                 stroke="var(--lime)"
@@ -73,11 +82,13 @@ export function RatingChart({ s }: { s: Profile }) {
                 strokeLinejoin="round"
               />
               <path
+                className="chartCursor"
                 d={`M${x(index)} 12V104`}
                 stroke="#ffda85"
                 strokeDasharray="3 3"
               />
               <circle
+                className="chartCursor"
                 cx={x(index)}
                 cy={y(ratings[index])}
                 r="5"
