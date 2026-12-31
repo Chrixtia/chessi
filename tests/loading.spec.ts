@@ -119,6 +119,8 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
         performance.mark("chessi-launch");
         return;
       }
+      // Capture the reveal before getAnimations forces style and layout.
+      const startTime = performance.now();
       const sections = [".identity", ".player", ".console", ".controls"];
       performance.mark("homeMotion", {
         detail: sections.map(
@@ -128,6 +130,7 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
         ),
       });
       performance.mark("reveal", {
+        startTime,
         detail: document
           .querySelector(".board")!
           .getAnimations({ subtree: true })
