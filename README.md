@@ -132,7 +132,7 @@ The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 p
 
 ## Artwork
 
-The [banner scene](./art/banner.py) uses Blender to model the knight, pawn, rook, chessboard, Pinecrest scenery and raised lettering. The [app icon](./art/studio.py) shares the knight model. The showcase uses screenshots of the running app.
+The [Blender banner](./art/banner.py) pairs the [app’s green knight logo](./art/studio.py) with raised Nunito lettering on a solid green background. The showcase uses screenshots of the running app.
 
 <details>
 <summary><strong>Rebuild the Blender assets</strong></summary>

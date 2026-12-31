@@ -255,10 +255,14 @@ def burst():
     render("launch/burst.webp", 360)
 
 
+def logo(width=67):
+    knight("99dc47", "dbff98", "35712b")
+    camera(width, 27, 9, -10)
+
+
 def branding():
     clear()
-    knight("99dc47", "dbff98", "35712b")
-    camera(67, 27, 9, -10)
+    logo()
     for size in (192, 512):
         render("chessi-" + str(size) + ".png", size)
 
