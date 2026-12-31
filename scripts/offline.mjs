@@ -15,9 +15,15 @@ const files = (await readdir("out", { recursive: true }))
   .sort();
 if (
   !files.includes("index.html") ||
+  !files.includes("tactics/index.gz") ||
+  !Array.from({ length: 100 }, (_, i) => "tactics/" + i + ".gz").every((file) =>
+    files.includes(file),
+  ) ||
   !files.some((file) => file.endsWith(".wasm"))
 )
-  throw new Error("Offline play requires the exported app and Stockfish");
+  throw new Error(
+    "Offline play requires the exported app, all puzzle files and Stockfish",
+  );
 for (const file of files)
   hash.update(file).update(await readFile("out/" + file));
 const paths = files.map((file) => (file === "index.html" ? "/" : "/" + file));

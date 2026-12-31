@@ -43,7 +43,7 @@ for (let i = 0; rows.length < 100000; i++) {
 }
 rows.sort((a, b) => a[0] - b[0]);
 writeFileSync(
-  "public/tactics.gz",
+  process.argv[2] + "/legacy.gz",
   gzipSync(rows.map((row) => row.join(",")).join("\n"), { level: 9 }),
 );
 console.log(ids.size, "unique puzzles verified");

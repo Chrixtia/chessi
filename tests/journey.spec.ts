@@ -123,3 +123,46 @@ test("offline restart loads unseen scenery, Stockfish and saved play", async ({
     "e4 black knight",
   );
 });
+
+test("offline rated play loads a million-pack puzzle and restores it after a restart", async ({
+  page,
+  context,
+}) => {
+  const { button } = controls(page);
+  await page.goto("/");
+  await button("Settings").click();
+  await expect(
+    page.getByText("Ready for offline play", { exact: true }),
+  ).toBeVisible({ timeout: 60000 });
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    const player = JSON.parse(localStorage.getItem("chessi.v1")!);
+    player.history = ["slBiS", "KxNQA", "06YCj", "I4Cm8", "nX5OX"].map(
+      (id) => ({ id, outcome: "clean", delta: 5, points: 4, xp: 25 }),
+    );
+    player.rating = 1000;
+    localStorage.setItem("chessi.v1", JSON.stringify(player));
+  });
+  const batches = new Set<string>();
+  page.on("response", (r) => {
+    if (r.ok() && /\/tactics\/\d+\.gz$/.test(r.url())) batches.add(r.url());
+  });
+  await page.reload();
+  await button("Start").click();
+  await button("Hint").click();
+  const before = await page.locator(".square.hint").getAttribute("data-square");
+  const readId = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("chessi.v1")!).attempt.id,
+    );
+  const id = await readId();
+  await expect(page.locator(".training")).toContainText("Failed");
+  await page.reload();
+  await button("Continue").click();
+  await expect(page.locator(".square.hint")).toHaveAttribute(
+    "data-square",
+    before!,
+  );
+  expect(await readId()).toBe(id);
+  expect(batches.size).toBe(1);
+});

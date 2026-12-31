@@ -1107,7 +1107,9 @@ test("an older four-game placement resumes an expanded puzzle after a download f
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     saved,
   );
-  await page.route("**/tactics.gz", (route) => route.abort(), { times: 1 });
+  await page.route("**/tactics/index.gz", (route) => route.abort(), {
+    times: 1,
+  });
   await page.reload();
   await expect(page.getByText(/Unable to load your puzzle pack/)).toBeVisible();
   expect(
