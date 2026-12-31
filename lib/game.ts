@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import puzzles from "./puzzles.json";
-import { hasPuzzle, lookup, nearest, packSize } from "./catalog";
+import { hasPuzzle, lookup, closest, loadPack, packSize } from "./catalog";
 export type Puzzle = (typeof puzzles)[number];
 export type Result = {
   evaluation?: string;
@@ -48,9 +48,7 @@ export type Profile = typeof base & {
   evaluation?: string;
 };
 export const initial: Profile = base;
-export function match(player: Profile) {
-  const active = player.attempt && lookup(player.attempt.id);
-  if (active) return active;
+function playedIds(player: Profile) {
   const seen = new Set(
     player.history
       .slice(player.history.length - (player.history.length % packSize()))
@@ -58,27 +56,50 @@ export function match(player: Profile) {
   );
   // Do not immediately repeat the final puzzle of a cycle.
   if (!seen.size && player.history.length) seen.add(player.history.at(-1)!.id);
-  const target = player.rating;
-  if (placementEnd(player)) {
-    const next = nearest(target, seen);
-    if (next) return next;
-  }
+  return seen;
+}
+
+function starterMatch(target: number, seen: Set<string>) {
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
     if (!best || Math.abs(p.rating - target) < Math.abs(best.rating - target))
       best = p;
   }
-  if (placementEnd(player)) return best!;
+  return best;
+}
+
+// Placement and active attempts need no additional download.
+export function match(player: Profile) {
+  const active = player.attempt && lookup(player.attempt.id);
+  if (active) return active;
+  const target = player.rating;
+  const seen = playedIds(player);
+  const best = starterMatch(target, seen);
+  if (!best) throw Error("No unseen starter puzzle");
+  if (placementEnd(player)) return best;
   // Sample close to the predicted rating. Keep the draw stable across a
   // refresh, even before the first move has started the puzzle clock.
-  const distance = Math.abs(best!.rating - target) + 25;
+  const distance = Math.abs(best.rating - target) + 25;
   const candidates = puzzles.filter(
     (p) => !seen.has(p.id) && Math.abs(p.rating - target) <= distance,
   );
   const draw = (player.placementSeed ?? 0) + player.history.length * 31;
   return candidates[draw % candidates.length];
 }
+export async function draw(player: Profile): Promise<Puzzle> {
+  if (!placementEnd(player) || player.attempt) return match(player);
+  await loadPack();
+  const seen = playedIds(player);
+  const best = await closest(
+    player.rating,
+    seen,
+    starterMatch(player.rating, seen),
+  );
+  if (!best) throw Error("No unseen puzzle available");
+  return best;
+}
+
 export function position(p: Puzzle, index: number) {
   const game = new Chess(p.fen);
   for (const move of p.moves.slice(0, index)) game.move(move);

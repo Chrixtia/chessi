@@ -39,6 +39,7 @@ import {
   retry,
   loadProfile,
   match,
+  draw,
   position,
   finish,
   canPass,
@@ -49,7 +50,7 @@ import {
   type Profile,
 } from "../lib/game";
 import { sound, soundForControl, setSoundEnabled } from "../lib/sound";
-import { loadPack } from "../lib/catalog";
+import { loadPack, restorePuzzle } from "../lib/catalog";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
 import { Shop } from "../components/Shop";
@@ -157,6 +158,7 @@ export default function Home() {
   const year = useNewYear();
   const [profile, setProfile] = useState(initial);
   const [p, setPuzzle] = useState(() => match(initial));
+  const upcoming = useRef(p);
   const [prefs, setPrefs] = useState(defaults);
   const [modal, show] = useState<Modal>("");
   const [phase, setPhase] = useState<Phase>("start");
@@ -213,6 +215,7 @@ export default function Home() {
         if (Array.isArray(saved?.history) && placementEnd(saved)) {
           try {
             await loadPack();
+            if (saved.attempt) await restorePuzzle(saved.attempt.id);
           } catch {
             if (!cancelled) setPackError(true);
             return;
@@ -220,8 +223,14 @@ export default function Home() {
         }
         if (cancelled) return;
         const s = loadProfile(raw);
-        setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
-        setPuzzle(match(s));
+        const puzzle = await draw(s).catch(() => undefined);
+        if (!puzzle) {
+          if (!cancelled) setPackError(true);
+          return;
+        }
+        if (cancelled) return;
+        setProfile(s.attempt ? clock(s, puzzle, false, Date.now()) : s);
+        setPuzzle(puzzle);
         const options = JSON.parse(
           localStorage.getItem(key + ".settings") || "{}",
         );
@@ -266,6 +275,11 @@ export default function Home() {
       };
     }
   }, [phase, p]);
+  // Fetch the next rating range while the results map is open.
+  useEffect(() => {
+    if (ended && placementEnd(profile))
+      void draw(profile).catch(() => setPackError(true));
+  }, [ended, profile]);
   const map = ended || phase === "map";
   const location = progress(profile.xp);
   const gain = ended && !practice ? (result?.xp ?? 0) : 0;
@@ -286,12 +300,36 @@ export default function Home() {
       setPhase("deal");
       return;
     }
-    setPuzzle(match(player));
+    if (destination === "start" && ended) setPuzzle(upcoming.current);
     const resume = destination === "setup" && player.attempt;
     setIndex(resume ? (resume.turn ?? 1) : 0);
     setPhase(resume ? "resuming" : destination);
     setWrong("");
     flip(!!resume && !!resume.flipped);
+  }
+  async function leaveMap(destination: "start" | "deal", replay = false) {
+    const token = ++session.current;
+    let candidate = p;
+    if (ended && !replay) {
+      try {
+        candidate = await draw(profile);
+        setPackError(false);
+      } catch {
+        setPackError(true);
+        try {
+          candidate = match(profile);
+        } catch {
+          // Do not repeat an exhausted starter pool during an outage.
+          setReady(false);
+          return;
+        }
+      }
+    }
+    if (token !== session.current) return;
+    upcoming.current = candidate;
+    transition(() =>
+      resetBoard(replay ? retry(profile, p) : profile, destination),
+    );
   }
   function goHome(event: React.MouseEvent<HTMLButtonElement>) {
     if (!reducedMotion()) {
@@ -370,7 +408,7 @@ export default function Home() {
   function landed() {
     if (finishing) sound(failed ? "pass" : "solve");
     if (phase === "deal") {
-      setPuzzle(match(profile));
+      setPuzzle(upcoming.current);
       setIndex(0);
       setWrong("");
       flip(false);
@@ -543,17 +581,9 @@ export default function Home() {
               />
             )
           }
-          home={() => transition(() => resetBoard(profile, "start"))}
-          next={
-            ended
-              ? () => transition(() => resetBoard(profile, "deal"))
-              : undefined
-          }
-          retry={
-            ended
-              ? () => transition(() => resetBoard(retry(profile, p), "deal"))
-              : undefined
-          }
+          home={() => leaveMap("start")}
+          next={ended ? () => leaveMap("deal") : undefined}
+          retry={ended ? () => leaveMap("deal", true) : undefined}
           stats={() => show("Stats")}
         />
       ) : (

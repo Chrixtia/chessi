@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Find the tactic. Climb the map.</strong><br />
-  Train with 101,000 unique puzzles. Five set your starting Elo. Stockfish explains mistakes in your browser.
+  Train with 1,001,000 unique puzzles. Five set your starting Elo. Stockfish explains mistakes in your browser.
 </p>
 
 <p align="center">
@@ -60,7 +60,7 @@ The fifth completed result sets your starting puzzle Elo and the first point on 
 
 During placement, each clean solve multiplies the candidate weight by `E`. A loss multiplies it by `1 − E`. The rounded weighted mean becomes the new estimate. A saved seed keeps the draw stable across reloads. The draw allows a gap up to 25 Elo wider than the closest unseen match.
 
-After placement, Chessi picks the closest unseen puzzle and cycles through all 101,000 before repeating. At equal ratings, each side stands to gain or lose five points.
+After placement, Chessi picks the closest unseen puzzle from the full set of 1,001,000. It uses the history saved in this browser to avoid repeats. At equal ratings, each side stands to gain or lose five points.
 
 ```text
 win   = +(2 + round(5 × (1 − E)))
@@ -84,7 +84,7 @@ A clean solve earns 3–5 gems and XP. A mistake or hint resets the streak and f
 
 ## Offline play
 
-Open the production site over HTTPS or localhost. Wait for **Settings → Ready for offline play** before disconnecting. The service worker caches the complete game, including the puzzles, fonts, maps, collectible sets and Stockfish WebAssembly. Close older tabs to activate an update. External links need a connection.
+Open the production site over HTTPS or localhost. The complete offline download includes about 41 MiB of compressed puzzle data. Wait for **Settings → Ready for offline play** before disconnecting. The service worker caches the complete game, including the puzzles, fonts, maps, collectible sets and Stockfish WebAssembly. Close older tabs to activate an update. External links need a connection.
 
 The profile and preferences live in local storage under `chessi.v1` and `chessi.v1.settings`. **Clearing site data removes progress and the offline copy.** There is no cloud database or account recovery.
 
@@ -126,9 +126,19 @@ For Vercel, import the repository root as a Next.js project. Keep the default np
 
 The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 puzzles. To rebuild the 1,000 placement puzzles, download the five Lua files from the [pinned Ink Knight mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles), then run `node scripts/import.mjs /path/to/directory`. The [importer](./scripts/import.mjs) reads the files as text, selects 200 puzzles per difficulty and validates every move with chess.js.
 
-For the other 100,000 puzzles, download `opening.csv`, `middlegame.csv` and `endgame.csv` from the [pinned Lichess CSV mirror](https://github.com/kelvindo/lichess_puzzles/tree/fe007dc16c8127b6ef46b13c535fea1ad2baaea9/puzzles). Run `node scripts/expand.mjs /path/to/csv-directory` after rebuilding the starter set. The importer alternates between the files, replays every accepted line and rejects duplicate IDs, starting boards and boards after the opening move across both sets.
+For the original 100,000 rated puzzles, download `opening.csv`, `middlegame.csv` and `endgame.csv` from the [pinned Lichess CSV mirror](https://github.com/kelvindo/lichess_puzzles/tree/fe007dc16c8127b6ef46b13c535fea1ad2baaea9/puzzles). Run `node scripts/expand.mjs /path/to/csv-directory` after rebuilding the starter set. The importer writes `legacy.gz` alongside the CSV files.
 
-The first puzzle uses the bundled starter set. Chessi streams the compressed expansion after the first result and indexes it by rating in short batches. It splits the move list only when a puzzle is selected. The offline cache includes both sets. Returning players with rated history load the index before restoring play so saved positions remain available.
+To add 900,000 more positions, download `packs.json` and `more-1.sqlite.gz` through `more-5.sqlite.gz` from the [pinned CC0 Lichess mirror](https://github.com/Osu87/Chess-puzzle-app/tree/46fe379008f6888bcc96decbe5b5d7243fdd96e3). Run the following from the repository root with Python 3.11+ and SQLite deserialization support. Python is only needed to rebuild the data.
+
+```sh
+python3 -m venv /tmp/chessi-import
+/tmp/chessi-import/bin/python -m pip install chess==1.11.2
+/tmp/chessi-import/bin/python scripts/million.py /path/to/packs /path/to/csv-directory/legacy.gz
+```
+
+The [pack builder](./scripts/million.py) verifies each database checksum, replays each accepted move sequence and rejects duplicate IDs, starting boards and boards after the opening move across all three sources. It writes 100 files of 10,000 rated puzzles, a compact ID directory and the Elo ranges for selecting files.
+
+The first puzzle uses the bundled starter set. After the first result, Chessi loads the directory. Rated play fetches the nearest Elo range and keeps up to three batches in memory. Saved attempts use the directory to find their original board. The service worker separately caches the full catalog for offline play.
 
 ## Artwork
 

@@ -11,7 +11,9 @@ async function install() {
       await cache.addAll(
         assets
           .slice(i, i + 12)
-          .map((path) => new Request(path, { cache: "reload" })),
+          .map(
+            (path) => new Request(path, { cache: "reload", priority: "low" }),
+          ),
       );
     }
   } catch (error) {
