@@ -1,6 +1,11 @@
+import { seededProfile } from "./fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { initial, match } from "../lib/game";
 import { worlds } from "../lib/trail";
+
+// These tests intercept individual asset requests. The offline suite runs with a real worker.
+test.use({ storageState: seededProfile, serviceWorkers: "block" });
+
 function ui(page: Page) {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -165,6 +170,7 @@ test("a winning capture without mate leaves the king standing", async ({
 }) => {
   const s = {
     ...initial,
+    placementSeed: 47,
     rating: 953,
     history: [
       {
@@ -484,6 +490,7 @@ test("500 XP unlocks map two and other browsers stay at one", async ({
 test("underpromotion selector and queen promotion", async ({ page }) => {
   const s = {
     ...initial,
+    placementSeed: 21,
     rating: 1190,
     history: [
       {
@@ -784,13 +791,15 @@ test("Pass appears after two hints and advances without a second penalty or a re
   await expect(page.locator("details")).toContainText("No rewards");
 });
 
-test("five placements include a pass and ignore a replay", async ({ page }) => {
+test("adaptive placements include a pass and ignore a replay", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { start, solve, button } = ui(page);
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
   await start();
-  await expect(page.getByTitle("Puzzle Elo")).toContainText("0/5");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("Placement");
   await solve();
   const first = await saved();
   await button("Retry").click();
@@ -801,9 +810,9 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
   await expect(page.getByText("Practice complete")).toBeVisible();
   await expect(page.locator(".eloChange")).toHaveCount(0);
   expect(await saved()).toEqual(first);
-  for (let i = 2; i <= 5; i++) {
+  for (let i = 2; i <= 10; i++) {
     await button("Next puzzle").click();
-    if (i === 3) {
+    if (i === 6) {
       await expect(page.getByText("Black to move")).toBeVisible();
       await expect(page.locator(".turnDisc img")).toHaveAttribute(
         "src",
@@ -819,11 +828,16 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
     await button("Hint").click();
     await button("Pass").click();
     await expect(button("Next puzzle")).toBeEnabled();
-    if (i < 5)
-      await expect(page.getByText(`Placement ${i} of 5`)).toBeVisible();
+    const current = await saved();
+    expect(current.history).toHaveLength(i);
+    if (current.placementEnd) break;
+    await expect(page.locator(".ratingProgress")).toContainText(
+      `Placement ${i} · ≈`,
+    );
   }
   const final = await saved();
-  expect(final.history).toHaveLength(5);
+  expect(final.history.length).toBeGreaterThan(5);
+  expect(final.placementEnd).toBe(final.history.length);
   expect(final.solved).toBe(1);
   await expect(
     page.getByText(
@@ -923,7 +937,7 @@ test("Home saves the result and leaves the next puzzle unstarted", async ({
   await expect(page.locator(".hint")).toHaveCount(0);
   expect(await saved()).toEqual(replayed);
   await button("Start").click();
-  await expect(page.getByText("Black to move")).toBeVisible();
+  await expect(page.getByText("White to move")).toBeVisible();
 });
 
 test("the horse pauses a reply, then Continue restores the next move and streak", async ({
@@ -931,7 +945,7 @@ test("the horse pauses a reply, then Continue restores the next move and streak"
 }) => {
   await page.addInitScript(
     (s) => {
-      if (!localStorage.getItem("chessi.v1"))
+      if (!JSON.parse(localStorage.getItem("chessi.v1") ?? "{}").attempt)
         localStorage.setItem("chessi.v1", JSON.stringify(s));
     },
     { ...initial, streak: 4 },

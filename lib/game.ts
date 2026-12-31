@@ -26,6 +26,8 @@ const base = {
   penalty: 0,
 };
 export type Profile = typeof base & {
+  placementSeed?: number;
+  placementEnd?: number;
   estimate?: number;
   deviation?: number;
   attempt?: {
@@ -51,27 +53,29 @@ export const initial: Profile = base;
 export function match(player: Profile) {
   const active = player.attempt && byId.get(player.attempt.id);
   if (active) return active;
-  if (!player.history.length) return puzzles[0];
   const seen = new Set(
     player.history
       .slice(player.history.length - (player.history.length % puzzles.length))
       .map((r) => r.id),
   );
   // Do not immediately repeat the final puzzle of a cycle.
-  if (!seen.size) seen.add(player.history.at(-1)!.id);
-  // Probe harder puzzles while placement has only wins. A loss or the end
-  // of placement brings matchmaking back to the current estimate.
-  const probe =
-    player.history.length < placementSize &&
-    player.streak === player.history.length;
-  const target = (player.estimate ?? player.rating) + (probe ? 350 : 0);
+  if (!seen.size && player.history.length) seen.add(player.history.at(-1)!.id);
+  const target = player.estimate ?? player.rating;
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
     if (!best || Math.abs(p.rating - target) < Math.abs(best.rating - target))
       best = p;
   }
-  return best!;
+  if (placementEnd(player)) return best!;
+  // Sample close to the predicted rating. Keep the draw stable across a
+  // refresh, even before the first move has started the puzzle clock.
+  const distance = Math.abs(best!.rating - target) + 25;
+  const candidates = puzzles.filter(
+    (p) => !seen.has(p.id) && Math.abs(p.rating - target) <= distance,
+  );
+  const draw = (player.placementSeed ?? 0) + player.history.length * 31;
+  return candidates[draw % candidates.length];
 }
 export function position(p: Puzzle, index: number) {
   const game = new Chess(p.fen);
@@ -82,11 +86,43 @@ export function expectedScore(player: number, puzzle: number) {
   return 1 / (1 + 10 ** ((puzzle - player) / 400));
 }
 
-export const placementSize = 5;
-const q = Math.LN10 / 400;
 const minRating = 100;
-const minDeviation = 75;
-const maxDeviation = 350;
+export const maxPlacement = 10;
+const minPlacement = 4;
+
+// Old profiles completed placement after exactly five attempts. Zero marks
+// an adaptive placement in progress, including those lasting past five.
+export function placementEnd(s: Profile) {
+  return s.placementEnd ?? (s.history.length >= 5 ? 5 : 0);
+}
+
+function predict(s: Profile, puzzle: Puzzle, score: number) {
+  const results = s.history.map((r) => ({
+    rating: r.puzzleRating ?? byId.get(r.id)!.rating,
+    solved: r.outcome === "clean",
+  }));
+  results.push({ rating: puzzle.rating, solved: score === 1 });
+  // Evaluate the Elo likelihood on a 25-point grid. A broad prior keeps
+  // all-win and all-loss records finite. Each result contributes once.
+  let mass = 0,
+    sum = 0,
+    squares = 0;
+  for (let elo = minRating; elo <= 3000; elo += 25) {
+    let weight = Math.exp(-0.5 * ((elo - initial.rating) / 550) ** 2);
+    for (const { rating, solved } of results) {
+      const chance = expectedScore(elo, rating);
+      weight *= solved ? chance : 1 - chance;
+    }
+    mass += weight;
+    sum += elo * weight;
+    squares += elo ** 2 * weight;
+  }
+  const mean = sum / mass;
+  return {
+    estimate: Math.round(mean),
+    deviation: Math.sqrt(Math.max(0, squares / mass - mean ** 2)),
+  };
+}
 
 function rate(s: Profile, p: Puzzle, score: 0 | 1) {
   const player = s.estimate ?? s.rating;
@@ -97,19 +133,8 @@ function rate(s: Profile, p: Puzzle, score: 0 | 1) {
     : expectedScore(player, p.rating);
   const step = 2 + Math.round(5 * upset);
   const rating = Math.max(minRating, s.rating + (score ? step : -step));
-  if (s.history.length >= placementSize) return { rating };
-
-  // Glicko runs separately for the five placement puzzles. Its estimate
-  // guides matchmaking and sets the starting rating only after puzzle five.
-  const expected = expectedScore(player, p.rating);
-  const prior = s.deviation ?? maxDeviation;
-  const variance = 1 / (1 / prior ** 2 + q ** 2 * expected * (1 - expected));
-  const deviation = Math.max(minDeviation, Math.sqrt(variance));
-  const estimate = Math.max(
-    minRating,
-    player + Math.round(q * variance * (score - expected)),
-  );
-  return { rating, estimate, deviation };
+  if (placementEnd(s)) return { rating };
+  return { rating, ...predict(s, p, score) };
 }
 
 // Only the solver's turns run the clock. Persist the running timestamp so
@@ -206,10 +231,18 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
     xp,
     delta: update ? update.rating - s.rating : s.penalty,
   };
-  const rated = { ...player, ...update };
-  if (s.history.length + 1 === placementSize && rated.estimate !== undefined) {
-    rated.rating = rated.estimate;
-    delete rated.estimate;
+  const rated: Profile = { ...player, ...update };
+  const count = s.history.length + 1;
+  if (!placementEnd(s)) {
+    // Stop when the posterior fits within roughly one difficulty band.
+    // Bound the session for players outside the puzzle pack's range.
+    const confident =
+      count >= minPlacement && (rated.deviation ?? Infinity) <= 165;
+    rated.placementEnd = confident || count >= maxPlacement ? count : 0;
+    if (rated.placementEnd) {
+      rated.rating = rated.estimate ?? rated.rating;
+      delete rated.estimate;
+    }
   }
   return {
     ...rated,
@@ -224,7 +257,8 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
 }
 
 export function loadProfile(raw: string | null): Profile {
-  if (!raw) return initial;
+  if (!raw)
+    return { ...initial, placementSeed: Math.floor(Math.random() * 1_000_000) };
   try {
     const p = JSON.parse(raw);
     if (
@@ -232,7 +266,14 @@ export function loadProfile(raw: string | null): Profile {
         (k) => typeof p[k] === typeof initial[k as keyof Profile],
       ) &&
       Array.isArray(p.history) &&
-      p.history.every((r: Result) => byId.has(r.id))
+      p.history.every(
+        (r: Result) =>
+          byId.has(r.id) &&
+          (r.puzzleRating === undefined ||
+            (Number.isFinite(r.puzzleRating) &&
+              r.puzzleRating >= 0 &&
+              r.puzzleRating <= 4000)),
+      )
     ) {
       if (
         p.attempt &&
@@ -255,13 +296,27 @@ export function loadProfile(raw: string | null): Profile {
         if (a.hint !== "idea" && a.hint !== "move") delete a.hint;
       }
       if (
+        !Number.isSafeInteger(p.placementSeed) ||
+        p.placementSeed < 0 ||
+        p.placementSeed >= 1_000_000
+      )
+        delete p.placementSeed;
+      if (
+        !Number.isInteger(p.placementEnd) ||
+        (p.placementEnd === 0
+          ? p.history.length >= maxPlacement
+          : p.placementEnd < minPlacement ||
+            p.placementEnd > Math.min(maxPlacement, p.history.length))
+      )
+        delete p.placementEnd;
+      if (
         !Number.isFinite(p.deviation) ||
-        p.deviation < minDeviation ||
-        p.deviation > maxDeviation
+        p.deviation <= 0 ||
+        p.deviation > 550
       )
         delete p.deviation;
       if (
-        p.history.length >= placementSize ||
+        placementEnd(p) ||
         !Number.isSafeInteger(p.estimate) ||
         p.estimate < minRating
       )

@@ -1384,24 +1384,6 @@ dialog .tool svg {
 .ratingProgress {
   font-weight: 650;
 }
-.placementSteps {
-  display: flex;
-  gap: 3px;
-}
-.placementSteps i {
-  width: 9px;
-  height: 4px;
-  border-radius: 2px;
-  background: #ffffff38;
-}
-.placementSteps i[data-complete="true"] {
-  background: currentColor;
-}
-@container (max-width: 340px) {
-  .placementSteps {
-    display: none;
-  }
-}
 .mapXP {
   font: 800 clamp(12px, 4cqw, 14px) var(--round);
   color: #ffda78;

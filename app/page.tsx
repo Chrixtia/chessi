@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { reducedMotion, watchMotion } from "../lib/motion";
+import { useOfflineStatus } from "../lib/offline";
 import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import {
@@ -32,7 +33,7 @@ import { Stats, Level } from "../components/Profile";
 import { Dialog } from "../components/Dialog";
 import {
   initial,
-  placementSize,
+  placementEnd,
   retry,
   loadProfile,
   match,
@@ -178,16 +179,16 @@ export default function Home() {
 
   const [ready, setReady] = useState(false);
   const loading = useLoadingScreen(ready);
+  const offline = useOfflineStatus(loading);
   const panel = useRef<HTMLDivElement>(null);
   const start = phase === "start";
-  const dealing = start || phase === "deal";
   const setup = phase === "deal" || phase === "setup" || phase === "opening";
   const game = useMemo(() => {
-    if (dealing) return homePosition;
+    if (start) return homePosition;
     const g = position(p, index);
     if (wrong) g.move(wrong);
     return g;
-  }, [index, p, wrong, dealing]);
+  }, [index, p, wrong, start]);
   const black = p.fen.split(" ")[1] === "w";
   const ended = phase === "ended",
     analyzing = phase === "thinking";
@@ -198,7 +199,8 @@ export default function Home() {
   const result = profile.history.at(-1);
   const practice = profile.attempt?.practice || practiceEnd;
   const played = profile.history.length;
-  const placing = played < placementSize;
+  const anchor = placementEnd(profile);
+  const placing = !anchor;
   const failed =
     profile.assisted ||
     ((finishing || ended) && !practice && result?.outcome === "failed");
@@ -262,6 +264,11 @@ export default function Home() {
       });
     setPracticeEnd(false);
     setProfile(player);
+    // Returning from results mounts the final position and orientation first.
+    if (destination === "deal") {
+      setPhase("deal");
+      return;
+    }
     setPuzzle(match(player));
     const resume = destination === "setup" && player.attempt;
     setIndex(resume ? (resume.turn ?? 1) : 0);
@@ -345,7 +352,13 @@ export default function Home() {
   }
   function landed() {
     if (finishing) sound(failed ? "pass" : "solve");
-    if (phase === "deal") setPhase("setup");
+    if (phase === "deal") {
+      setPuzzle(match(profile));
+      setIndex(0);
+      setWrong("");
+      flip(false);
+      setPhase("setup");
+    }
     if (phase === "setup") {
       setIndex(1);
       setPhase("opening");
@@ -422,7 +435,6 @@ export default function Home() {
       ];
     if (phase === "resuming") return ["Resuming…", "Restoring your position."];
     if (start) {
-      const remaining = placementSize - played;
       return [
         year
           ? "Happy New Year!"
@@ -430,7 +442,7 @@ export default function Home() {
             ? "Placement puzzle"
             : "Puzzle training",
         placing
-          ? `Play ${remaining} ${remaining === 1 ? "puzzle" : "puzzles"} to get your Elo rating.`
+          ? "Puzzle difficulty adapts as you play."
           : "Find the best moves to earn gems and XP.",
       ];
     }
@@ -493,6 +505,8 @@ export default function Home() {
             !practice &&
             result && (
               <RatingProgress
+                anchor={anchor}
+                estimate={profile.estimate}
                 played={played}
                 rating={profile.rating}
                 delta={result.delta}
@@ -549,6 +563,7 @@ export default function Home() {
             </button>
           </header>
           <Board
+            holding={phase === "deal"}
             launching={loading}
             resuming={phase === "resuming"}
             theme={prefs.theme}
@@ -556,7 +571,7 @@ export default function Home() {
             finishing={finishing}
             landed={landed}
             game={game}
-            flip={!dealing && black !== invert}
+            flip={!start && black !== invert}
             disabled={!ready || phase !== "play"}
             hint={stepHint}
             bad={missed ? wrong.slice(2, 4) : ""}
@@ -580,7 +595,9 @@ export default function Home() {
                   <Trophy color="#ffcd54" fill="#e5a52d" />
                   <span>
                     {placing
-                      ? played + "/" + placementSize
+                      ? profile.estimate
+                        ? "≈" + profile.estimate
+                        : "—"
                       : profile.rating.toLocaleString("en-US")}
                     <small>{placing ? "Placement" : "Elo"}</small>
                   </span>
@@ -835,13 +852,15 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress and purchases save on this device. Five rated puzzles
-                estimate your puzzle Elo. A mistake, hint or pass fails the
-                puzzle, resets your streak and costs 2–7 Elo once, down to 100.
-                The second hint shows the move and unlocks Pass. Clean solves
-                earn 3–5 gems and XP. Retry from the result screen to practice
-                without changing your scores.
+                Progress and purchases save on this device. Placement uses up to
+                10 rated puzzles to estimate your Elo. Each puzzle adjusts to
+                your results. A mistake, hint or pass fails the puzzle, resets
+                your streak and costs 2–7 Elo once, down to 100. The second hint
+                shows the move and unlocks Pass. Clean solves earn 3–5 gems and
+                XP. Retry from the result screen to practice without changing
+                your scores.
               </p>
+              <p className="muted">{offline}</p>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
                   Lichess puzzles · CC0

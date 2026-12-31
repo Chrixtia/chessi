@@ -11,6 +11,7 @@ import { Crown } from "lucide-react";
 import Piece from "./Piece";
 type Props = {
   set?: string;
+  holding: boolean;
   launching: boolean;
   resuming: boolean;
   game: Chess;
@@ -171,6 +172,7 @@ export function Board({ theme, ...props }: Props & { theme: string }) {
 
 function Playfield({
   set,
+  holding,
   launching,
   resuming,
   game,
@@ -232,6 +234,13 @@ function Playfield({
     if (reducedMotion()) {
       queueMicrotask(landed);
       return;
+    }
+    if (holding) {
+      // Let the incoming screen settle before moving its existing pieces.
+      const hold = gsap.delayedCall(0.5, landed);
+      return () => {
+        hold.kill();
+      };
     }
     if (!before || resuming || !history.length || before.flip !== flip) {
       if (before && !history.length && before.game !== game) sound("deal");

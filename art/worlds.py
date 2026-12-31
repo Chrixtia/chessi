@@ -216,7 +216,7 @@ def scatter(x,y):
     stem(surface-normal*.035,.017,height,lo,1,5,axis)
     ball(surface-normal*.035+axis*height,random.uniform(.045,.075),random.choice((accent,cloud)))
 
-for idx,line in enumerate(biomes,1):
+for idx,line in enumerate(biomes if __name__ == "__main__" else (),1):
  if idx<int(os.getenv('FIRST','1')) or idx>int(os.getenv('LAST','15')):continue
  for o in list(scene.objects):
   if o.type=='MESH':b.data.objects.remove(o,do_unlink=True)
