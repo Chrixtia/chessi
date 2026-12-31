@@ -209,7 +209,8 @@ export default function Home() {
         const raw = localStorage.getItem(key);
         // Saved rated attempts may reference the expansion. Never overwrite
         // them with a fresh profile if the download fails.
-        if (raw && JSON.parse(raw)?.history?.length >= placementSize) {
+        const saved = raw && JSON.parse(raw);
+        if (Array.isArray(saved?.history) && placementEnd(saved)) {
           try {
             await loadPack();
           } catch {
