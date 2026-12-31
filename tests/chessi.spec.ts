@@ -218,13 +218,17 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await button("Retry").click();
   await expect(square("e5")).toHaveAttribute("aria-label", "e5 white knight");
   await button("Hint").click();
-  await expect(page.locator(".hint")).toHaveCount(0);
+  await expect(page.locator(".hint")).toHaveCount(1);
+  await expect(square("f3")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toHaveCount(0);
+  await expect(page.locator(".feedback")).not.toContainText("f7");
   await snap("10-idea");
   await button("Hint").click();
   await expect(button("Hint")).toBeDisabled();
   await expect(square("f3")).toHaveClass(/hint/);
   await expect(page.locator(".hint")).toHaveCount(2);
   await expect(square("f7")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toBeVisible();
   await expect(page.locator(".feedback")).toContainText("Move f3 → f7");
   await expect(page.locator(".feedback")).not.toContainText("d7");
   await snap("11-piece-hint");
@@ -412,6 +416,12 @@ test("every biome has its own image and the selector wraps", async ({
         title.replaceAll(" ", "-"),
       650,
     );
+    if (i === worlds.length - 1) {
+      await map.evaluate((el) => (el.scrollTop = 0));
+      await expect(page.getByText("End of map", { exact: true })).toBeVisible();
+      await expect(page.getByTitle("Travel to Pinecrest")).toHaveCount(0);
+      await expect(button("Stage 20 locked")).toBeVisible();
+    }
     await button("Next map").click();
   }
   await expect(page.locator(".worldTitle")).toContainText(worlds[0][0]);
@@ -1070,4 +1080,40 @@ test("a black placement shows the black turn indicator", async ({ page }) => {
     "background-color",
     "rgb(182, 186, 196)",
   );
+});
+
+test("an older four-game placement resumes an expanded puzzle after a download failure", async ({
+  page,
+}) => {
+  const { button, square } = ui(page);
+  const saved = {
+    ...initial,
+    placementEnd: 4,
+    history: ["slBiS", "KxNQA", "06YCj", "I4Cm8"].map((id) => ({
+      id,
+      outcome: "clean",
+      delta: 5,
+      points: 4,
+      xp: 25,
+    })),
+    attempt: { id: "1y4y4", elapsed: 100, mistakes: 0 },
+  };
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await page.evaluate(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    saved,
+  );
+  await page.route("**/tactics.gz", (route) => route.abort(), { times: 1 });
+  await page.reload();
+  await expect(page.getByText(/Unable to load your puzzle pack/)).toBeVisible();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!)),
+  ).toEqual(saved);
+  await button("Retry").click();
+  await button("Continue").click();
+  await button("Hint").click();
+  await expect(square("f4")).toHaveClass(/hint/);
+  await button("Hint").click();
+  await expect(square("e2")).toHaveClass(/hint/);
 });

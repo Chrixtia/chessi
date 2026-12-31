@@ -1224,6 +1224,27 @@ dialog .tool svg {
   box-shadow: 0 0 10px 3px #ffffae;
   pointer-events: none;
 }
+.finishSign {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -80%);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.5em 0.85em;
+  border: 0.15em solid #fff4bc;
+  border-radius: 0.6em;
+  background: #543122;
+  color: #fff4bc;
+  box-shadow: 0 0.2em #321e17;
+  font: 900 clamp(14px, 3.2cqw, 22px)/1 var(--round);
+  pointer-events: none;
+}
+.finishSign svg {
+  width: 1em;
+  height: 1em;
+  fill: #ffbc40;
+}
 .tile {
   position: absolute;
   width: 14cqw;

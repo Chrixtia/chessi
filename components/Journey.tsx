@@ -242,7 +242,7 @@ export function Journey({
               {celebrate && <Fireworks map />}
               {Array.from({ length: 6 }, (_, n) => {
                 const step = first + n;
-                if (step > view + 3.75) return null;
+                if (step > view + 3.75 || step > lapStart + end) return null;
                 const i = step % stages;
                 const { x, y, scale } = tile(step, view);
                 const gate = i === 0 && worldAt(step) !== world;
@@ -294,6 +294,14 @@ export function Journey({
                   </button>
                 );
               })}
+              {view >= lapStart + end - 2 && (
+                <div
+                  className="finishSign"
+                  style={{ top: tile(lapStart + end + 1, view).y + "%" }}
+                >
+                  <Flag aria-hidden="true" /> End of map
+                </div>
+              )}
               {jump < 1 && (
                 <div
                   className="landingShadow"

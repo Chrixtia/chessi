@@ -82,14 +82,19 @@ function paint(
   ctx.arc(50, centerY, radius, 0, 2 * Math.PI);
   ctx.clip();
   const first = Math.floor(view) - 3;
+  const lapLength = stages * worlds.length;
+  const lastStage = (Math.floor(view / lapLength) + 1) * lapLength - 1;
   const last = Math.floor(view) + 6;
   for (let row = first; row <= last; row++) {
     const bottom = angle(row - 0.5, view);
     if (bottom >= horizon) break;
-    const [, , , light, dark] = worlds[worldAt(row)];
+    const [, , , light, dark] = worlds[worldAt(Math.min(row, lastStage))];
     // Paint each incoming biome up to the rim. Its leading edge rolls
     // down the sphere with its first stage, in either scroll direction.
-    if (row === first || worldAt(row) !== worldAt(row - 1)) {
+    if (
+      row === first ||
+      (row <= lastStage && worldAt(row) !== worldAt(row - 1))
+    ) {
       ctx.beginPath();
       edge(-50, 50, bottom);
       ctx.lineTo(100, 0);
@@ -119,7 +124,7 @@ function paint(
   ctx.restore();
 
   // Draw back to front. Trees emerge over the rim and lean outwards.
-  for (let row = last; row >= first; row--) {
+  for (let row = Math.min(last, lastStage); row >= first; row--) {
     const biome = worldAt(row);
     const atlas = atlases.get(biome);
     if (!atlas?.naturalWidth) continue;

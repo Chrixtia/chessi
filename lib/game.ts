@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import puzzles from "./puzzles.json";
+import { hasPuzzle, lookup, nearest, packSize } from "./catalog";
 export type Puzzle = (typeof puzzles)[number];
-const byId = new Map(puzzles.map((p) => [p.id, p]));
 export type Result = {
   evaluation?: string;
   id: string;
@@ -49,16 +49,20 @@ export type Profile = typeof base & {
 };
 export const initial: Profile = base;
 export function match(player: Profile) {
-  const active = player.attempt && byId.get(player.attempt.id);
+  const active = player.attempt && lookup(player.attempt.id);
   if (active) return active;
   const seen = new Set(
     player.history
-      .slice(player.history.length - (player.history.length % puzzles.length))
+      .slice(player.history.length - (player.history.length % packSize()))
       .map((r) => r.id),
   );
   // Do not immediately repeat the final puzzle of a cycle.
   if (!seen.size && player.history.length) seen.add(player.history.at(-1)!.id);
   const target = player.rating;
+  if (placementEnd(player)) {
+    const next = nearest(target, seen);
+    if (next) return next;
+  }
   let best: Puzzle | undefined;
   for (const p of puzzles) {
     if (seen.has(p.id)) continue;
@@ -113,7 +117,7 @@ export function ratingHistory(s: Profile) {
 
 function predict(history: Result[], puzzleRating: number, solved: boolean) {
   const results = history.map((r) => ({
-    rating: r.puzzleRating ?? byId.get(r.id)!.rating,
+    rating: r.puzzleRating ?? lookup(r.id)!.rating,
     solved: r.outcome === "clean",
   }));
   results.push({ rating: puzzleRating, solved });
@@ -269,7 +273,7 @@ export function loadProfile(raw: string | null): Profile {
       Array.isArray(p.history) &&
       p.history.every(
         (r: Result) =>
-          byId.has(r.id) &&
+          hasPuzzle(r.id) &&
           (r.puzzleRating === undefined ||
             (Number.isFinite(r.puzzleRating) &&
               r.puzzleRating >= 0 &&
@@ -278,7 +282,7 @@ export function loadProfile(raw: string | null): Profile {
     ) {
       if (
         p.attempt &&
-        (!byId.has(p.attempt.id) ||
+        (!hasPuzzle(p.attempt.id) ||
           !Number.isFinite(p.attempt.elapsed) ||
           !Number.isInteger(p.attempt.mistakes) ||
           (p.attempt.since !== undefined && !Number.isFinite(p.attempt.since)))
@@ -286,7 +290,7 @@ export function loadProfile(raw: string | null): Profile {
         delete p.attempt;
       if (p.attempt) {
         const a = p.attempt;
-        const puzzle = byId.get(a.id)!;
+        const puzzle = lookup(a.id)!;
         if (
           !Number.isInteger(a.turn) ||
           a.turn % 2 !== 1 ||
@@ -321,7 +325,7 @@ export function loadProfile(raw: string | null): Profile {
         for (const [i, result] of history.entries()) {
           const value = predict(
             history.slice(0, i),
-            result.puzzleRating ?? byId.get(result.id)!.rating,
+            result.puzzleRating ?? lookup(result.id)!.rating,
             result.outcome === "clean",
           );
           result.delta = value - rating;
@@ -329,7 +333,7 @@ export function loadProfile(raw: string | null): Profile {
         }
         if (p.assisted && p.attempt && !p.attempt.practice) {
           p.penalty =
-            predict(history, byId.get(p.attempt.id)!.rating, false) - rating;
+            predict(history, lookup(p.attempt.id)!.rating, false) - rating;
           rating += p.penalty;
         }
         p.rating = rating;
