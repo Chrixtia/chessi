@@ -227,6 +227,9 @@ export function Shop({
                       <button
                         key={name}
                         className={collectible ? "setAction" : "shopItem"}
+                        aria-description={
+                          collectible ? pieceSets[name].material : undefined
+                        }
                         aria-pressed={active}
                         disabled={active || (!owned && s.points < cost)}
                         aria-label={
@@ -239,14 +242,11 @@ export function Shop({
                         data-sound={owned ? "equip" : "reward"}
                         onClick={() => equip(name)}
                       >
-                        {!collectible && <Preview base={base} name={name} />}
-                        <b>{name}</b>
-                        {base === "Merida" && (
-                          <small>
-                            {isSet(name)
-                              ? pieceSets[name].material
-                              : "Classic board · free"}
-                          </small>
+                        {!collectible && (
+                          <>
+                            <Preview base={base} name={name} />
+                            <b>{name}</b>
+                          </>
                         )}
                         <span>
                           {active ? (
@@ -278,7 +278,9 @@ export function Shop({
                           }}
                         >
                           <Preview base={base} name={name} />
+                          <b>{name}</b>
                         </button>
+                        <small>{pieceSets[name].material}</small>
                         {card}
                       </div>
                     );

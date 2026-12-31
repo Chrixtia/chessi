@@ -156,11 +156,6 @@ h2 {
 .square.wrong {
   background: #ed7967;
 }
-/* Merida uses #1f1a17 ink. At 135% contrast its lightest channel
-   reaches black, keeping the original vectors and transparent edges. */
-img[src^="/merida/"] {
-  filter: contrast(1.35);
-}
 .piece {
   width: 100%;
   height: auto;
@@ -169,17 +164,21 @@ img[src^="/merida/"] {
 .square:not(:disabled):has(.piece) {
   cursor: grab;
 }
-.square small {
+.square[data-rank]::before,
+.square[data-file]::after {
+  pointer-events: none;
   position: absolute;
   font-size: 2.02cqw;
   line-height: 1;
   font-weight: 850;
 }
-.rank {
+.square[data-rank]::before {
+  content: attr(data-rank) / "";
   left: 5%;
   top: 6%;
 }
-.file {
+.square[data-file]::after {
+  content: attr(data-file) / "";
   right: 6%;
   bottom: 4%;
 }
@@ -426,7 +425,8 @@ body {
       456px
     );
   gap: clamp(18px, 2.2vw, 36px);
-  row-gap: 24px;
+  row-gap: clamp(12px, 1.8svh, 20px);
+  grid-template-rows: auto auto 1fr;
   align-items: start;
 }
 .identity {
@@ -472,6 +472,7 @@ aside .controls .tool:not(.pass) {
   padding: 0 18px;
 }
 .board {
+  grid-area: 2 / 1 / 4 / 2;
   width: 100%;
   box-shadow:
     0 6px 0 #0003,
@@ -486,7 +487,8 @@ aside .controls .tool:not(.pass) {
 aside {
   display: flex;
   flex-direction: column;
-  min-height: var(--size);
+  grid-area: 3 / 2;
+  align-self: stretch;
   gap: clamp(12px, 1.8svh, 20px);
 }
 .player,
@@ -496,6 +498,7 @@ aside {
   border-radius: 20px;
 }
 .player {
+  grid-area: 2 / 2;
   overflow: hidden;
 }
 .worldBanner {
@@ -555,6 +558,7 @@ aside {
   justify-content: center;
 }
 .scoreButton {
+  min-height: 44px;
   width: 100%;
   padding: 4.5cqw 3cqw;
   font: 850 clamp(15px, 4.8cqw, 23px) var(--round);
@@ -900,8 +904,7 @@ dialog .tool svg {
     --size: min(57vw, calc(100svh - 118px));
   }
 }
-@media (max-width: 800px) and (orientation: portrait),
-  (max-width: 800px) and (min-height: 760px) {
+@media (max-width: 960px) and (orientation: portrait) {
   body {
     --gutter: clamp(12px, 3vw, 18px);
     padding: max(var(--gutter), env(safe-area-inset-top)) var(--gutter)
@@ -909,6 +912,7 @@ dialog .tool svg {
     grid-template-columns: minmax(0, 1fr);
   }
   .app {
+    grid-template-rows: auto;
     width: min(100%, 560px, calc(52svh - 75px));
     grid-template-columns: minmax(0, 1fr);
     gap: clamp(9px, 1.4svh, 16px);
@@ -936,10 +940,10 @@ dialog .tool svg {
     margin-top: 0.6cqw;
   }
   .player {
-    grid-row: 2;
+    grid-area: 2 / 1;
   }
   .board {
-    grid-row: 3;
+    grid-area: 3 / 1;
   }
   .console {
     grid-row: 4;
@@ -1094,6 +1098,44 @@ dialog .tool svg {
   aside .controls .primary,
   aside .controls .tool {
     height: 44px;
+  }
+}
+.recentMoves {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: clamp(13px, 3.8cqw, 16px);
+  white-space: nowrap;
+  color: var(--muted);
+  padding-top: 2cqw;
+  border-top: 1px solid #ffffff1c;
+}
+.recentMoves ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2.5cqw;
+  font-weight: 700;
+}
+.recentMoves li:last-child {
+  color: var(--text);
+}
+
+@media (max-height: 779px), (orientation: portrait) {
+  .recentMoves {
+    display: none;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .console {
+    padding: 0 3px;
+    background: none;
+    border: none;
+  }
+  .identity .yearBadge {
+    display: none;
   }
 }
 .moveArrow {
@@ -1996,11 +2038,11 @@ body:has(.app[data-year]) {
   padding: 10px;
   gap: 4px;
 }
-#Merida small {
+.setCard small {
   color: #c5cbd7;
   font-size: 12px;
-  margin: 0 auto 6px;
-  flex: 1;
+  text-align: center;
+  margin-bottom: auto;
 }
 .previewSet,
 .setAction {
@@ -2011,7 +2053,8 @@ body:has(.app[data-year]) {
   cursor: zoom-in;
 }
 .setAction {
-  flex: 1;
+  min-height: 44px;
+  justify-content: center;
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -27,6 +27,8 @@
 
 No account required. Your browser saves your progress, purchases and settings on this device.
 
+Use the arrow keys to move between squares, Enter or Space to select, and Escape to cancel. The arrow keys follow the board when flipped. Recent moves appear below the controls when space permits.
+
 ## Showcase
 
 <p align="center">
@@ -147,7 +149,7 @@ Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild th
 ## Credits
 
 - [Stockfish.js 18 lite](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) by Nathan Rugg and contributors ships unmodified from `stockfish@18.0.8` under GPLv3. Settings links to its license and corresponding source.
-- [Merida](./public/merida/NOTICE.txt) by Armando Hernandez Marroquin uses [GPLv2 or later](./public/merida/COPYING.txt). Nunito and DM Sans use the [SIL Open Font License](./public/fonts-license.txt).
+- [Merida](./public/merida/NOTICE.txt) by Armando Hernandez Marroquin, with the dark outlines changed to black, uses [GPLv2 or later](./public/merida/COPYING.txt). Nunito and DM Sans use the [SIL Open Font License](./public/fonts-license.txt).
 - The [UI Skills](https://github.com/ibelick/skills) use the [MIT license](./.agents/skills/LICENSE). Anthropic’s [Frontend Design](./.agents/skills/frontend-design/SKILL.md) uses [Apache 2.0](./.agents/skills/frontend-design/LICENSE.txt). [Pinned revisions](./skills-lock.json) cover all four skills.
 
 ---

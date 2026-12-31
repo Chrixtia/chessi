@@ -10,7 +10,6 @@ import {
   ArrowUpRight,
   Lightbulb,
   SkipForward,
-  Map as MapIcon,
   Play,
   RotateCcw,
   X,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
+import { MapLink } from "../components/MapLink";
 import { WorldBanner } from "../components/WorldBanner";
 import { Board } from "../components/Board";
 import { StreakFlame } from "../components/Streak";
@@ -486,6 +486,7 @@ export default function Home() {
       index > 1 ? "Keep going. Find the next move." : "Find the best move.",
     ];
   }
+  const moves = useMemo(() => game.history().slice(-4), [game]);
   const [title, subtitle] = feedbackText();
   const stepHint = hint ? p.moves[index].slice(0, hint === "move" ? 4 : 2) : "";
   const resultTitle = practice
@@ -591,6 +592,49 @@ export default function Home() {
               <Settings />
             </button>
           </header>
+          <section className="player">
+            <WorldBanner
+              world={location.world}
+              stage={location.stage}
+              pawn={pawn}
+            />
+            <button
+              data-sound="open"
+              className="scoreButton"
+              aria-label="Statistics"
+              onClick={() => show("Stats")}
+            >
+              <span title="Puzzle Elo">
+                <Trophy color="#ffcd54" fill="#e5a52d" />
+                <span>
+                  {placing
+                    ? "≈" + profile.rating
+                    : profile.rating.toLocaleString("en-US")}
+                  <small>
+                    {placing
+                      ? `Placement ${played + 1}/${placementSize}`
+                      : "Elo"}
+                  </small>
+                </span>
+              </span>
+              <span title="Gems">
+                <Gem color="#81daff" fill="#358ad7" />
+                <span>
+                  {profile.points.toLocaleString("en-US")}
+                  <small>Gems</small>
+                </span>
+              </span>
+              <span title="Streak">
+                <StreakFlame count={profile.streak} />
+                <span>
+                  {profile.streak}
+                  <small>Streak</small>
+                </span>
+              </span>
+              <ChevronRight size={19} />
+            </button>
+            <Level s={profile} />
+          </section>
           <Board
             holding={phase === "deal"}
             launching={loading}
@@ -608,49 +652,6 @@ export default function Home() {
             play={play}
           />
           <aside>
-            <section className="player">
-              <WorldBanner
-                world={location.world}
-                stage={location.stage}
-                pawn={pawn}
-              />
-              <button
-                data-sound="open"
-                className="scoreButton"
-                aria-label="Statistics"
-                onClick={() => show("Stats")}
-              >
-                <span title="Puzzle Elo">
-                  <Trophy color="#ffcd54" fill="#e5a52d" />
-                  <span>
-                    {placing
-                      ? "≈" + profile.rating
-                      : profile.rating.toLocaleString("en-US")}
-                    <small>
-                      {placing
-                        ? `Placement ${played + 1}/${placementSize}`
-                        : "Elo"}
-                    </small>
-                  </span>
-                </span>
-                <span title="Gems">
-                  <Gem color="#81daff" fill="#358ad7" />
-                  <span>
-                    {profile.points.toLocaleString("en-US")}
-                    <small>Gems</small>
-                  </span>
-                </span>
-                <span title="Streak">
-                  <StreakFlame count={profile.streak} />
-                  <span>
-                    {profile.streak}
-                    <small>Streak</small>
-                  </span>
-                </span>
-                <ChevronRight size={19} />
-              </button>
-              <Level s={profile} />
-            </section>
             <section className="console">
               {(!start || practice) && (
                 <div className="training">
@@ -773,16 +774,11 @@ export default function Home() {
                 </button>
               )}
               {start ? (
-                <button
-                  className="tool"
-                  data-sound="travel"
-                  aria-label="Explore maps"
-                  title="Explore maps"
-                  onClick={() => transition(() => setPhase("map"))}
-                >
-                  <MapIcon />
-                  <span>Map</span>
-                </button>
+                <MapLink
+                  world={location.world}
+                  stage={location.stage}
+                  open={() => transition(() => setPhase("map"))}
+                />
               ) : (
                 <button
                   className="tool"
@@ -804,6 +800,16 @@ export default function Home() {
                 </button>
               )}
             </div>
+            {!start && moves.length > 0 && (
+              <div className="recentMoves">
+                <span>Last {moves.length === 1 ? "move" : "moves"}</span>
+                <ol>
+                  {moves.map((move, i) => (
+                    <li key={i}>{move}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
             {packError && (
               <p role="alert">
                 Using starter puzzles. Reload to retry the full pack.
