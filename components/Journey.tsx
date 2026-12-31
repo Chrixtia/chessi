@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import {
   useLayoutEffect,
   useRef,
@@ -41,7 +42,6 @@ import { Globe, tile, worldAt, scenery } from "./Globe";
 const stride = 110;
 const end = stages * worlds.length - 1;
 const scrollPosition = (step: number) => (end - step) * stride;
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const skyEffects = (
   <>
@@ -118,7 +118,7 @@ export function Journey({
     };
   }, [current]);
   useLayoutEffect(() => {
-    if (!hopping || reduced()) return;
+    if (!hopping || reducedMotion()) return;
     const motion = { t: 0 };
     setJump(0);
     const tween = gsap.to(motion, {
@@ -153,7 +153,7 @@ export function Journey({
     }
     select(undefined);
     if (step !== current && jump < 1) flight.current?.progress(1);
-    if (reduced() || step === position.current.step) {
+    if (reducedMotion() || step === position.current.step) {
       roll.current?.tween.pause();
       position.current.step = step;
       setCamera(step);
@@ -169,7 +169,7 @@ export function Journey({
       position.current.step = step;
       setCamera(step);
       select(undefined);
-      if (!reduced())
+      if (!reducedMotion())
         el.querySelector(".landscape")?.animate(
           [
             { opacity: 0.3, transform: "translateY(-5%)" },

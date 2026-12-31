@@ -377,7 +377,9 @@ test("inspect a 3D set, buy it once, then recolor it for free", async ({
   await page.reload();
   await button("Shop").click();
   await expect(button("Buy Regal for 160 gems")).toBeDisabled();
-  await button("Preview Jade in 3D").click();
+  await expect(page.getByRole("dialog")).not.toContainText("3D");
+  await expect(button("Preview Jade").locator(".piecePreview")).toBeVisible();
+  await button("Preview Jade").click();
   const turn = page.getByRole("slider", { name: "Rotate board" });
   await expect(turn).toBeVisible({ timeout: 20000 });
   await turn.press("ArrowRight");
@@ -537,4 +539,71 @@ test("home and statistics use the same flame colors as a streak builds", async (
     await expect(flame).toHaveCSS("filter", "none");
     await button("Close").click();
   }
+});
+
+test("Full animations override reduced device motion across reload and animate Pass without native transitions", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "startViewTransition", {
+      value: undefined,
+    });
+    document.addEventListener("animationstart", ({ animationName }) =>
+      performance.mark(animationName),
+    );
+  });
+  const { button } = controls(page);
+  await page.goto("/");
+  const flame = page.locator(".flameBody").first();
+  await expect(button("Start")).toBeEnabled();
+  await expect(flame).toHaveCSS("animation-name", "none");
+  await button("Settings").click();
+  await page.getByLabel("Animations").selectOption("full");
+  await expect(flame).toHaveCSS("animation-name", "flicker");
+  await page.reload();
+  await expect(button("Start")).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => performance.getEntriesByName("launch-land").length,
+    ),
+  ).toBe(32);
+  await page.evaluate(() => {
+    const sample = () => {
+      const map = document.querySelector("main.mapPage");
+      if (map) {
+        const opacity = Number(getComputedStyle(map).opacity);
+        if (opacity > 0 && opacity < 1) performance.mark("map-fade");
+        if (opacity === 1) return;
+      }
+      const knight = document.querySelector('[data-square="e4"] img');
+      if (
+        knight &&
+        Math.abs(new DOMMatrix(getComputedStyle(knight).transform).e) > 1
+      )
+        performance.mark("knight-slide");
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  for (const action of ["Start", "Hint", "Hint", "Pass"])
+    await button(action).click();
+  await expect(button("Home")).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ["knight-slide", "map-fade"].map(
+          (key) => performance.getEntriesByName(key).length > 0,
+        ),
+      ),
+    )
+    .toEqual([true, true]);
+  await button("Home").click();
+  await button("Settings").click();
+  const motion = page.getByLabel("Animations");
+  await motion.selectOption("reduced");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(flame).toHaveCSS("animation-name", "none");
+  await motion.selectOption("system");
+  await expect(flame).toHaveCSS("animation-name", "flicker");
 });

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
+import { reducedMotion, watchMotion } from "../lib/motion";
 import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import {
@@ -75,7 +76,12 @@ function Timer({ profile }: { profile: Profile }) {
   );
 }
 
-const defaults = { sound: true, coords: true, theme: "Forest" };
+const defaults = {
+  motion: "system",
+  sound: true,
+  coords: true,
+  theme: "Forest",
+};
 type Modal = "" | "Shop" | "Stats" | "Settings";
 type Phase =
   | "start"
@@ -114,14 +120,26 @@ function clue(game: Chess, move: string) {
 }
 const key = "chessi.v1";
 function transition(change: () => void) {
-  if (
-    !document.startViewTransition ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    change();
+  if (reducedMotion()) return change();
+  if (document.startViewTransition) {
+    document.startViewTransition(() => flushSync(change));
     return;
   }
-  document.startViewTransition(() => flushSync(change));
+  // Keep navigation visible on browsers without View Transitions.
+  flushSync(change);
+  const screen = document.querySelector("main");
+  screen?.animate(
+    [
+      {
+        opacity: 0,
+        transform: screen.classList.contains("mapPage")
+          ? "scale(1.12)"
+          : "scale(.86)",
+      },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 380, easing: "ease-out" },
+  );
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
@@ -186,6 +204,9 @@ export default function Home() {
     return () => setSoundEnabled(false);
   }, []);
   useEffect(() => {
+    if (ready) return watchMotion(prefs.motion);
+  }, [ready, prefs.motion]);
+  useEffect(() => {
     if (!ready) return;
     try {
       localStorage.setItem(key, JSON.stringify(profile));
@@ -195,10 +216,7 @@ export default function Home() {
     }
   }, [profile, prefs, ready]);
   useEffect(() => {
-    if (
-      panel.current &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (panel.current && !reducedMotion()) {
       const motion = gsap.fromTo(
         panel.current,
         { y: 5, opacity: 0.7 },
@@ -220,9 +238,7 @@ export default function Home() {
     if (innerWidth <= 800)
       window.scrollTo({
         top: 0,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
+        behavior: reducedMotion() ? "instant" : "smooth",
       });
     setPracticeEnd(false);
     setProfile(player);
@@ -234,7 +250,7 @@ export default function Home() {
     flip(!!resume && !!resume.flipped);
   }
   function goHome(event: React.MouseEvent<HTMLButtonElement>) {
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!reducedMotion()) {
       event.currentTarget.animate(
         [
           { transform: "scale(1)" },
@@ -324,9 +340,11 @@ export default function Home() {
     if (phase !== "play" && phase !== "mistake") return;
     const updated = passPuzzle(profile, p, Date.now());
     if (updated === profile) return;
-    setPracticeEnd(!!practice);
-    setProfile(updated);
-    setPhase("ended");
+    transition(() => {
+      setPracticeEnd(!!practice);
+      setProfile(updated);
+      setPhase("ended");
+    });
   }
   // Preview the exact state the button will apply. Only the first hint costs Elo.
   const hinted = phase === "play" ? assist(profile, p, true) : undefined;
@@ -343,7 +361,7 @@ export default function Home() {
   function giveHint(event: React.MouseEvent<HTMLButtonElement>) {
     if (!hinted) return;
     setProfile(hinted);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!reducedMotion()) {
       event.currentTarget.animate(
         [
           { transform: "scale(.96)", background: "#ff655f", color: "#381416" },
@@ -594,7 +612,7 @@ export default function Home() {
                   {start ? (
                     <Swords />
                   ) : analyzing ? (
-                    <LoaderCircle className="motion-safe:animate-spin" />
+                    <LoaderCircle className="animate-spin" />
                   ) : missed ? (
                     <X />
                   ) : hint ? (
@@ -753,6 +771,20 @@ export default function Home() {
                     setPrefs({ ...prefs, coords: !prefs.coords });
                   }}
                 />
+              </label>
+              <label>
+                Animations
+                <select
+                  value={prefs.motion}
+                  onChange={(event) => {
+                    sound("toggle");
+                    setPrefs({ ...prefs, motion: event.target.value });
+                  }}
+                >
+                  <option value="system">Use device setting</option>
+                  <option value="full">Full</option>
+                  <option value="reduced">Reduced</option>
+                </select>
               </label>
               <label>
                 Sound effects

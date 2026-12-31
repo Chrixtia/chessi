@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import { BoardModel } from "./BoardModel";
 import { boardSource, isSet, pieceSets, pieceSource } from "../lib/shop";
 import { useState, useRef, useLayoutEffect } from "react";
@@ -222,7 +223,7 @@ function Playfield({
     const root = board.current!;
     const dropped = drop.current;
     drop.current = null;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion()) {
       queueMicrotask(landed);
       return;
     }
