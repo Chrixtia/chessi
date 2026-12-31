@@ -20,6 +20,54 @@ function controls(page: Page) {
     },
   };
 }
+test("home shows the current world, stage and remaining placement count", async ({
+  page,
+}) => {
+  let player = initial;
+  for (let i = 0; i < 4; i++) player = finish(player, match(player));
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...player, xp: 1135, pawn: "Fox", owned: ["Fox"] },
+  );
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const banner = page.locator(".worldBanner");
+  await expect(banner).toContainText("Snowcap Summit");
+  await expect(banner).toContainText("Stage 2 of 20");
+  await expect(banner.locator('image[href="/map/fox.webp"]')).toBeVisible();
+  await expect(page.locator(".feedback")).toContainText(
+    "Play 1 puzzle to get your Elo rating.",
+  );
+  await button("Explore maps").click();
+  await expect(page.locator(".worldTitle")).toContainText("Snowcap Summit");
+  await expect(page.getByRole("status")).toHaveText("Stage 2 of 20");
+});
+
+test("short screens retain level progress and both hints leave room for Pass", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  await button("Start").click();
+  await button("Hint").click();
+  await button("Hint").click();
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [375, 667],
+    [568, 320],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".player .level")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".board")).toBeInViewport({ ratio: 1 });
+    await expect(button("Pass")).toBeInViewport({ ratio: 1 });
+    await expect(button("Flip board")).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("shop previews, equipped pieces, board and pawn survive reload", async ({
   page,
 }) => {

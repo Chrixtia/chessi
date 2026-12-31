@@ -17,6 +17,10 @@ export const worlds = [
   ["Crown Citadel", "#d16639", "#ffec9e", "#f6df99", "#edbf65"],
 ] as const;
 
+export function worldAtlas(index: number) {
+  return "/map/world-" + String(index + 1).padStart(2, "0") + ".webp";
+}
+
 const squaresPerLevel = 4;
 export const maxLevel = 1 + (worlds.length * stages) / squaresPerLevel;
 export const squareCost = (world: number) => 25 + 5 * world;

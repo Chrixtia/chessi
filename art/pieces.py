@@ -88,7 +88,7 @@ def stroke(points, color, width=4):
 def draw(kind, style, body, ink, accent):
     def shape(points, fill=body):
         layer([points], fill)
-        stroke(points + points[:1], ink)
+        stroke(points + points[:1], "000000")
 
     pawn = kind == "P"
     base = 24 if pawn else 32

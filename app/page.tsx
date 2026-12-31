@@ -15,10 +15,12 @@ import {
   ChevronRight,
   Trophy,
   Gem,
-  Star,
+  Swords,
+  Timer as TimerIcon,
 } from "lucide-react";
 import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
+import { WorldBanner } from "../components/WorldBanner";
 import { Board } from "../components/Board";
 import { StreakFlame } from "../components/Streak";
 import Piece from "../components/Piece";
@@ -67,6 +69,7 @@ function Timer({ profile }: { profile: Profile }) {
   const seconds = Math.floor(elapsedMs(profile, now) / 1000);
   return (
     <time aria-label="Solving time">
+      <TimerIcon size={16} aria-hidden />
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
     </time>
   );
@@ -374,13 +377,19 @@ export default function Home() {
           : "Continue where you left off.",
       ];
     if (phase === "resuming") return ["Resuming…", "Restoring your position."];
-    if (start)
+    if (start) {
+      const remaining = placementSize - played;
       return [
-        year ? "Happy New Year!" : "Ready to play?",
+        year
+          ? "Happy New Year!"
+          : placing
+            ? "Placement puzzle"
+            : "Puzzle training",
         placing
-          ? "Play five puzzles to estimate your Elo."
-          : "Start a puzzle to test your tactics.",
+          ? `Play ${remaining} ${remaining === 1 ? "puzzle" : "puzzles"} to get your Elo rating.`
+          : "Find the best moves to earn gems and XP.",
       ];
+    }
     if (setup) return ["Setting up…", "Watch the opening move."];
     if (finishing) {
       if (failed) return ["Puzzle failed", "You completed the line."];
@@ -512,6 +521,11 @@ export default function Home() {
           />
           <aside>
             <section className="player">
+              <WorldBanner
+                world={location.world}
+                stage={location.stage}
+                pawn={pawn}
+              />
               <button
                 data-sound="open"
                 className="scoreButton"
@@ -565,6 +579,7 @@ export default function Home() {
 
               <div
                 className="feedback"
+                data-home={start}
                 ref={panel}
                 data-hint={hint}
                 aria-live="polite"
@@ -577,7 +592,7 @@ export default function Home() {
                   aria-hidden="true"
                 >
                   {start ? (
-                    <Star fill="#ffcd54" color="#ffcd54" />
+                    <Swords />
                   ) : analyzing ? (
                     <LoaderCircle className="motion-safe:animate-spin" />
                   ) : missed ? (
