@@ -635,3 +635,54 @@ test("the home screen can enable full motion when the browser asks for reduced m
     "none",
   );
 });
+
+test("Map and Home still animate if the browser blocks or skips a snapshot", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    let first = true;
+    Object.defineProperty(document, "startViewTransition", {
+      value: (update: () => void) => {
+        if (first) {
+          first = false;
+          throw new DOMException("Snapshots blocked", "NotSupportedError");
+        }
+        return {
+          ready: Promise.reject(new DOMException("Skipped", "AbortError")),
+          updateCallbackDone: Promise.resolve().then(update),
+        };
+      },
+    });
+    function sample() {
+      const screen = document.querySelector("main");
+      if (screen) {
+        const opacity = Number(getComputedStyle(screen).opacity);
+        if (opacity > 0 && opacity < 1)
+          performance.mark(
+            screen.matches(".mapPage") ? "map-fade" : "home-fade",
+          );
+      }
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  for (const [action, mark] of [
+    ["Explore maps", "map-fade"],
+    ["Back to start", "home-fade"],
+  ]) {
+    await button(action).click();
+    await expect
+      .poll(() =>
+        page.evaluate((key) => performance.getEntriesByName(key).length, mark),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator("main")).toHaveCSS("opacity", "1");
+  }
+  await expect(button("Start")).toBeEnabled();
+  expect(errors).toEqual([]);
+});

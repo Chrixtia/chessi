@@ -115,7 +115,10 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
 }) => {
   await page.addInitScript(() => {
     const observer = new MutationObserver(() => {
-      if (!document.querySelector(".launch[data-revealing]")) return;
+      if (!document.querySelector(".launch[data-revealing]")) {
+        performance.mark("chessi-launch");
+        return;
+      }
       const sections = [".identity", ".player", ".console", ".controls"];
       performance.mark("homeMotion", {
         detail: sections.map(
@@ -138,7 +141,7 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
     observer.observe(document, {
       attributes: true,
       subtree: true,
-      attributeFilter: ["data-revealing"],
+      attributeFilter: ["data-loading", "data-revealing"],
     });
   });
   // A delayed app bundle must not extend the 0.8-second splash.
@@ -188,4 +191,30 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
   ).toBeEnabled();
   await expect(piece).toHaveCSS("animation-name", "none");
   await expect(page.locator("main")).not.toContainText("Stockfish 18");
+});
+
+test("the entrance plays without User Timing marks or media query listeners", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(performance, "mark", { value: undefined });
+    const match = window.matchMedia.bind(window);
+    window.matchMedia = (query) =>
+      query.includes("prefers-reduced-motion")
+        ? ({ matches: false } as MediaQueryList)
+        : match(query);
+    let landed = 0;
+    document.addEventListener("animationstart", ({ animationName }) => {
+      if (animationName === "launch-land")
+        document.documentElement.dataset.landed = String(++landed);
+    });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeEnabled();
+  await expect(page.locator("html")).toHaveAttribute("data-landed", "32");
+  expect(errors).toEqual([]);
 });

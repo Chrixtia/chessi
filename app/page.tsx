@@ -138,14 +138,25 @@ function animateScreen() {
 
 function transition(change: () => void) {
   if (reducedMotion()) return change();
-  if (document.startViewTransition) {
-    const view = document.startViewTransition(() => flushSync(change));
-    // Browsers can skip the snapshot even when they support the API.
-    view.ready.catch(() => view.updateCallbackDone.then(animateScreen));
-    return;
+  // A blocked snapshot can throw immediately or reject ready before the
+  // browser invokes its update callback. Apply the change exactly once.
+  let committed = false;
+  function commit() {
+    if (committed) return;
+    committed = true;
+    flushSync(change);
   }
-  flushSync(change);
-  animateScreen();
+  function fallback() {
+    commit();
+    animateScreen();
+  }
+  if (!document.startViewTransition) return fallback();
+  try {
+    document.startViewTransition(commit).ready.catch(fallback);
+  } catch (error) {
+    if (committed) throw error;
+    fallback();
+  }
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
@@ -193,6 +204,9 @@ export default function Home() {
     ((finishing || ended) && !practice && result?.outcome === "failed");
   const missed = phase === "mistake" || phase === "thinking";
   useEffect(() => {
+    // A busy renderer can miss a whole 210 ms slide between frames. Limit
+    // how far the animation clock advances without changing normal playback.
+    gsap.ticker.lagSmoothing(100, 100);
     try {
       const s = loadProfile(localStorage.getItem(key));
       setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);

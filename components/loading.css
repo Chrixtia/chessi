@@ -151,7 +151,8 @@
     animation: launch-fill var(--load-time) linear both;
   }
   .launch[data-revealing] {
-    animation: launch-fade 360ms ease-out both;
+    /* Keep the entrance active through the last piece landing at 722ms. */
+    animation: launch-fade 760ms ease-out both;
   }
   .launch[data-revealing] .launchCenter {
     animation: launch-lift 320ms ease-in both;
@@ -176,6 +177,7 @@
   }
 }
 @keyframes launch-fade {
+  47%,
   to {
     opacity: 0;
   }
