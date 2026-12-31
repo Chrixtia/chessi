@@ -40,6 +40,12 @@ for (const day of [-1, 1, 7, 8]) {
         });
         if (festive) await expect(launch).toHaveAttribute("data-year", "2027");
         await expect(launch.locator("strong")).toHaveText("Chessi");
+        const letters = launch.locator("strong span");
+        await expect(letters).toHaveCount(6);
+        await expect(letters.last()).toHaveCSS(
+          "animation-name",
+          day === 1 ? "none" : "letter-land",
+        );
         await expect(launch.locator(".launchKnight")).toHaveCount(0);
         await expect(launch.locator(".launchMeter")).toBeVisible();
         if (day === 1)

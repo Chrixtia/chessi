@@ -50,10 +50,10 @@ test("sound follows actions, respects mute across reloads and resumes on demand"
   expect(await count()).toBe(0);
   await audible(() => page.getByLabel("Sound effects").check());
   await audible(() => page.keyboard.press("Escape"));
-  await audible(() => button("Start").click());
+  await audible(() => button("Continue").click());
   await expect(button("Hint")).toBeEnabled();
   await audible(() => button("Flip board").click());
-  await audible(() => square("f3").press("Enter"));
+  await audible(() => square("f7").press("Enter"));
   await audible(() => button("Hint").click());
   await audible(() => button("Hint").click());
   await audible(() => button("Pass").click());

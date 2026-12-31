@@ -31,7 +31,17 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
     { ...initial, points: 450 },
   );
   await page.reload();
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      const item = event.target as Element;
+      if (item.matches(".piecePreview img"))
+        item.setAttribute("data-animated", "true");
+    });
+  });
   await button("Shop").click();
+  await expect(page.locator(".piecePreview img[data-animated]")).toHaveCount(
+    12,
+  );
   await expect(page.locator(".shopItem")).toHaveCount(24);
   await page
     .locator(".shopItem img")
@@ -40,6 +50,9 @@ test("shop previews, equipped pieces, board and pawn survive reload", async ({
     );
   await capture("30-shop");
   await button("Buy Regal for 160 gems").click();
+  await expect(
+    page.locator(".shopToast").getByText("Regal equipped"),
+  ).toBeVisible();
   await button("Map pawns").click();
   await capture("31-pawns");
   await button("Buy Fox for 40 gems").click();
@@ -445,4 +458,35 @@ test("short landscape result map keeps the pawn clear of the controls", async ({
   expect(pawn!.x + pawn!.width).toBeLessThan(panel!.x);
   await button("Home").click();
   await expect(button("Start")).toBeEnabled();
+});
+
+test("home and statistics use the same flame colors as a streak builds", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  for (const [streak, color] of [
+    [1, "rgb(255, 65, 57)"],
+    [3, "rgb(255, 135, 31)"],
+    [5, "rgb(255, 207, 41)"],
+    [10, "rgb(255, 250, 240)"],
+    [20, "rgb(50, 154, 255)"],
+  ] as const) {
+    await expect(button("Start")).toBeEnabled();
+    await page.evaluate(
+      (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+      { ...initial, streak },
+    );
+    await page.reload();
+    await expect(page.locator('[title="Streak"] svg')).toHaveCSS(
+      "color",
+      color,
+    );
+    await button("Statistics").click();
+    const flame = page.locator("dialog .streakFlame");
+    await expect(flame).toHaveCSS("color", color);
+    await expect(flame).toHaveCSS("filter", "none");
+    await button("Close").click();
+  }
 });

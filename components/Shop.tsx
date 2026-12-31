@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BoardModel } from "./BoardModel";
 import { Box, Check, Gem, ShoppingBag } from "lucide-react";
 import {
@@ -64,6 +64,34 @@ export function Shop({
   const opener = useRef<HTMLButtonElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<string>(groups[0].base);
+  const [equipped, setEquipped] = useState<Style>();
+  function equip(name: Style) {
+    choose(name);
+    setEquipped(name);
+  }
+  useEffect(() => {
+    if (!equipped) return;
+    const timer = window.setTimeout(() => setEquipped(undefined), 1500);
+    return () => clearTimeout(timer);
+  }, [equipped]);
+  // Include the set wrappers as well as the standalone pawn and color buttons.
+  useEffect(() => {
+    const list = catalog.current!;
+    const reveal = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("arrived");
+          reveal.unobserve(entry.target);
+        }
+      },
+      { root: list },
+    );
+    list
+      .querySelectorAll(".collection > *, .shelf h3")
+      .forEach((item) => reveal.observe(item));
+    return () => reveal.disconnect();
+  }, []);
   function trackCategory() {
     const list = catalog.current!;
     const shelves = Array.from(list.querySelectorAll("section"));
@@ -75,6 +103,14 @@ export function Shop({
   }
   return (
     <>
+      <div aria-live="polite" className="shopToast">
+        {equipped && (
+          <span key={equipped}>
+            <Check size={16} />
+            {equipped} equipped
+          </span>
+        )}
+      </div>
       <div className="shopHeader">
         <h2>
           <ShoppingBag /> Style shop
@@ -144,7 +180,7 @@ export function Shop({
               (!s.owned?.includes(preview) &&
                 s.points < pieceSets[preview].cost)
             }
-            onClick={() => choose(preview)}
+            onClick={() => equip(preview)}
             data-sound={s.owned?.includes(preview) ? "equip" : "reward"}
           >
             {s.pieces === preview
@@ -199,7 +235,7 @@ export function Shop({
                               : "Buy " + name + " for " + cost + " gems"
                         }
                         data-sound={owned ? "equip" : "reward"}
-                        onClick={() => choose(name)}
+                        onClick={() => equip(name)}
                       >
                         <Preview base={base} name={name} />
                         <b>{name}</b>

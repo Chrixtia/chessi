@@ -55,7 +55,17 @@ export function LoadingScreen({ year }: { year: number | null }) {
           <Firework />
           <Firework />
         </div>
-        <strong>Chessi</strong>
+        <strong aria-label="Chessi">
+          {[..."Chessi"].map((letter, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              style={{ animationDelay: i * 48 + "ms" }}
+            >
+              {letter}
+            </span>
+          ))}
+        </strong>
         <div className="launchGreeting">Happy New Year!</div>
         <div className="launchMeter" aria-hidden="true">
           <span />

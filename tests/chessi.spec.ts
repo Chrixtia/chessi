@@ -118,7 +118,7 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await button("Explore maps").click();
   await expect(button("Stage 2 current")).toBeVisible();
   await button("Back to start").click();
-  await button("Start").click();
+  await button("Continue").click();
   await expect(page.getByText("White to move")).toBeVisible();
   await button("Statistics").click();
   await snap("08-stats-overview");
@@ -257,7 +257,7 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   await page.getByLabel("Board color").selectOption("Walnut");
   await button("Close").click();
   await page.reload();
-  await button("Start").click();
+  await button("Continue").click();
   await expect(button("Hint")).toBeEnabled();
   await expect(square("a8")).toHaveText("");
   await expect(button("Explore maps")).not.toBeVisible();
@@ -555,7 +555,7 @@ test("closing during engine analysis preserves the first miss", async ({
       ),
     )
     .toBe(995);
-  await ui(page).button("Start").click();
+  await ui(page).button("Continue").click();
   await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
   await square("f7").click();
@@ -587,8 +587,10 @@ test("an older failed save keeps its existing XP with reduced motion", async ({
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, xp: 20, assisted: true, penalty: -17 },
   );
-  const { start, solve, button, snap } = ui(page);
-  await start();
+  const { solve, button, snap } = ui(page);
+  await page.goto("/");
+  await button("Continue").click();
+  await expect(button("Hint")).toBeEnabled();
   await solve();
   await expect(button("Stage 1 current")).toBeVisible();
   await expect(page.locator(".mapXP")).toContainText("20 / 25 XP");
@@ -922,4 +924,71 @@ test("Home saves the result and leaves the next puzzle unstarted", async ({
   expect(await saved()).toEqual(replayed);
   await button("Start").click();
   await expect(page.getByText("Black to move")).toBeVisible();
+});
+
+test("the horse pauses a reply, then Continue restores the next move and streak", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (s) => {
+      if (!localStorage.getItem("chessi.v1"))
+        localStorage.setItem("chessi.v1", JSON.stringify(s));
+    },
+    { ...initial, streak: 4 },
+  );
+  const { button, square, start } = ui(page);
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
+  await start();
+  const flame = page.locator('[title="Streak"] svg');
+  const before = await flame.evaluate((el) => getComputedStyle(el).color);
+  await button("Flip board").click();
+  await square("f3").click();
+  await square("f7").click();
+  await button("Chessi home").locator("img").click();
+  await expect(button("Continue")).toBeEnabled();
+  const paused = (await saved()).attempt;
+  expect(paused.turn).toBe(3);
+  expect(paused.since).toBeUndefined();
+  await button("Explore maps").click();
+  await button("Back to start").click();
+  await page.reload();
+  await expect(button("Continue")).toBeEnabled();
+  expect((await saved()).attempt).toEqual(paused);
+  await button("Continue").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(page.locator(".square").first()).toHaveAttribute(
+    "data-square",
+    "h1",
+  );
+  await expect(square("f7")).toHaveAttribute("aria-label", "f7 white queen");
+  await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
+  await square("f7").click();
+  await square("d7").click();
+  const overlay = page.locator(".streakOverlay");
+  await expect(overlay.locator("strong")).toHaveText("5");
+  await expect(overlay).toHaveCSS("background-image", "none");
+  await expect(overlay.locator("svg")).toHaveCSS("filter", "none");
+  await expect(page.locator(".streakOverlay")).toHaveCount(0);
+  const badge = page.getByRole("img", { name: "5-puzzle streak" });
+  await expect(badge).toBeVisible();
+  await expect(badge.locator("svg")).not.toHaveCSS("color", before);
+  await button("Home").click();
+  await expect(flame).not.toHaveCSS("color", before);
+  expect((await saved()).history).toHaveLength(1);
+});
+
+test("pausing a hinted puzzle retains the hint, pass and single loss", async ({
+  page,
+}) => {
+  const { button, start } = ui(page);
+  await start();
+  await button("Hint").click();
+  await button("Hint").click();
+  await button("Chessi home").click();
+  await button("Continue").click();
+  await expect(page.locator('.feedback[data-hint="move"]')).toBeVisible();
+  await button("Pass").click();
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".streakBadge")).toHaveCount(0);
 });

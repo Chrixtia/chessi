@@ -1,11 +1,11 @@
 import { useLayoutEffect, useState } from "react";
 import { gsap } from "gsap";
+import { StreakFlame } from "./Streak";
 import { RatingChart } from "./RatingChart";
 import {
   Trophy,
   Gem,
   Zap,
-  Flame,
   ChartNoAxesColumnIncreasing,
   History,
 } from "lucide-react";
@@ -61,7 +61,7 @@ function Scores({ s }: { s: Profile }) {
         </span>
       </div>
       <div>
-        <Flame color="#ff9253" fill="#ff7036" />
+        <StreakFlame count={s.streak} />
         <span>
           <small>Streak</small>
           <b>

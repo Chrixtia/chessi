@@ -327,3 +327,19 @@ test("Elo is symmetric and bounded for every rating gap and gems stay in range",
   assert.deepEqual([...changes], [2, 3, 4, 5, 6, 7]);
   assert.deepEqual([...awards].sort(), [3, 4, 5]);
 });
+
+test("a save resumes only on a legal solver turn and keeps the current hint", () => {
+  const player = assist(initial, p, true);
+  const load = (turn: number) =>
+    loadProfile(
+      JSON.stringify({
+        ...player,
+        attempt: { ...player.attempt, turn, flipped: true },
+      }),
+    );
+  assert.equal(load(3).attempt?.turn, 3);
+  assert.equal(load(3).attempt?.flipped, true);
+  assert.equal(load(3).attempt?.hint, "idea");
+  for (const turn of [-1, 0, 2, 3.5, p.moves.length + 1])
+    assert.equal(load(turn).attempt?.turn, undefined);
+});
