@@ -992,3 +992,42 @@ test("pausing a hinted puzzle retains the hint, pass and single loss", async ({
   await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
   await expect(page.locator(".streakBadge")).toHaveCount(0);
 });
+
+test("a delayed frame cannot skip the entire opening knight slide", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Delay frames longer than the 210 ms slide, as on a busy renderer.
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      frame(() => setTimeout(() => callback(performance.now()), 240));
+  });
+  const { button, square } = ui(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await page.evaluate(() => {
+    function sample() {
+      const knight = document.querySelector(
+        '[aria-label="e4 black knight"] img',
+      );
+      if (knight) {
+        const offset = Math.abs(
+          new DOMMatrix(getComputedStyle(knight).transform).e,
+        );
+        const size = knight.closest("button")!.getBoundingClientRect().width;
+        if (offset > 1 && offset < size - 1) {
+          performance.mark("mid-slide");
+          return;
+        }
+      }
+      if (!document.querySelector('[data-square="e4"]:enabled'))
+        requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  await button("Start").click();
+  await expect(square("e4")).toBeEnabled({ timeout: 15000 });
+  expect(
+    await page.evaluate(() => performance.getEntriesByName("mid-slide").length),
+  ).toBe(1);
+});

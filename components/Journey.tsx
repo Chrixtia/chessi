@@ -169,13 +169,19 @@ export function Journey({
       position.current.step = step;
       setCamera(step);
       select(undefined);
-      if (!reducedMotion())
-        el.querySelector(".landscape")?.animate(
-          [
-            { opacity: 0.3, transform: "translateY(-5%)" },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: 380, easing: "ease-out" },
+      const landscape = el.querySelector(".landscape");
+      if (landscape && !reducedMotion())
+        gsap.fromTo(
+          landscape,
+          { opacity: 0.3, yPercent: -5 },
+          {
+            opacity: 1,
+            yPercent: 0,
+            duration: 0.38,
+            ease: "power2.out",
+            clearProps: "opacity,transform",
+            overwrite: "auto",
+          },
         );
     }
     previousStep.current = step;

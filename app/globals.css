@@ -656,6 +656,18 @@ aside .controls .tool {
   gap: 3.2cqw;
   min-height: 13cqw;
 }
+.enableMotion {
+  display: none;
+}
+:root[data-motion="reduced"] .enableMotion {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  color: var(--lime);
+  font-size: 14px;
+  font-weight: 800;
+}
 .feedback h2 {
   font: 950 6.15cqw/1.14 var(--round);
   letter-spacing: -0.13cqw;

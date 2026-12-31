@@ -546,6 +546,7 @@ test("Full animations override reduced device motion across reload and animate P
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "animate", { value: undefined });
     Object.defineProperty(document, "startViewTransition", {
       value: undefined,
     });
@@ -606,4 +607,82 @@ test("Full animations override reduced device motion across reload and animate P
   await expect(flame).toHaveCSS("animation-name", "none");
   await motion.selectOption("system");
   await expect(flame).toHaveCSS("animation-name", "flicker");
+});
+
+test("the home screen can enable full motion when the browser asks for reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const enable = button("Enable animations");
+  await expect(enable).toBeInViewport();
+  await enable.click();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "flicker",
+  );
+  await expect(enable).toBeHidden();
+  await page.reload();
+  await button("Settings").click();
+  await expect(page.getByLabel("Animations")).toHaveValue("full");
+  await page.getByLabel("Animations").selectOption("reduced");
+  await button("Close").click();
+  await expect(enable).toBeHidden();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+});
+
+test("Map and Home still animate if the browser blocks or skips a snapshot", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    let first = true;
+    Object.defineProperty(document, "startViewTransition", {
+      value: (update: () => void) => {
+        if (first) {
+          first = false;
+          throw new DOMException("Snapshots blocked", "NotSupportedError");
+        }
+        return {
+          ready: Promise.reject(new DOMException("Skipped", "AbortError")),
+          updateCallbackDone: Promise.resolve().then(update),
+        };
+      },
+    });
+    function sample() {
+      const screen = document.querySelector("main");
+      if (screen) {
+        const opacity = Number(getComputedStyle(screen).opacity);
+        if (opacity > 0 && opacity < 1)
+          performance.mark(
+            screen.matches(".mapPage") ? "map-fade" : "home-fade",
+          );
+      }
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  for (const [action, mark] of [
+    ["Explore maps", "map-fade"],
+    ["Back to start", "home-fade"],
+  ]) {
+    await button(action).click();
+    await expect
+      .poll(() =>
+        page.evaluate((key) => performance.getEntriesByName(key).length, mark),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator("main")).toHaveCSS("opacity", "1");
+  }
+  await expect(button("Start")).toBeEnabled();
+  expect(errors).toEqual([]);
 });
