@@ -391,6 +391,8 @@ export default function Home() {
     if (!hinted) return "Wait for your turn.";
     if (practice) return "Unrated practice.";
     if (failed) return "No further rating loss.";
+    if (placing)
+      return `Counts as a loss. Your estimate will drop by ${Math.abs(hinted.penalty)} Elo.`;
     return hinted.penalty
       ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
       : "Fails the puzzle. Elo stays at the minimum.";
@@ -444,7 +446,7 @@ export default function Home() {
             ? "Placement puzzle"
             : "Puzzle training",
         placing
-          ? "Puzzle difficulty adapts as you play."
+          ? `Puzzle ${played + 1} of ${placementSize} to estimate your Elo.`
           : "Find the best moves to earn gems and XP.",
       ];
     }
@@ -595,10 +597,13 @@ export default function Home() {
                 <span title="Puzzle Elo">
                   <Trophy color="#ffcd54" fill="#e5a52d" />
                   <span>
-                    {placing && "≈"}
-                    {profile.rating.toLocaleString("en-US")}
+                    {placing
+                      ? "≈" + profile.rating
+                      : profile.rating.toLocaleString("en-US")}
                     <small>
-                      {placing ? `Placement ${played}/${placementSize}` : "Elo"}
+                      {placing
+                        ? `Placement ${played + 1}/${placementSize}`
+                        : "Elo"}
                     </small>
                   </span>
                 </span>
@@ -852,40 +857,46 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Your first five rated puzzles set your starting Elo. A mistake
-                or hint updates the estimate immediately and ends your streak.
-                After placement, each result changes Elo by 2–7 points, down to
-                100. The second hint unlocks Pass. Retrying a finished puzzle is
-                unrated.
+                Your first {placementSize} rated puzzles set your Elo. A mistake
+                or hint updates the estimate immediately. After placement, a win
+                or loss changes Elo by 2–7, down to 100.
               </p>
               <p className="muted">
-                {offline} · Progress saves on this device.
+                The second hint shows a move and unlocks Pass. Each puzzle
+                counts once. Retry is unrated. Progress and purchases stay on
+                this device.
               </p>
-              <nav
-                className="creatorLinks"
-                aria-label="Chrixtia on social media"
-              >
-                <strong>Created by Chrixtia</strong>
-                {[
-                  ["Instagram", "https://www.instagram.com/chrixtia_/"],
-                  ["GitHub", "https://github.com/chrixtia"],
-                  ["X", "https://x.com/Chrixtia_"],
-                  [
-                    "Facebook",
-                    "https://www.facebook.com/profile.php?id=100023033084765",
-                  ],
-                ].map(([label, href]) => (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {label}
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </a>
-                ))}
-              </nav>
+              <p className="muted">{offline}</p>
+              <section aria-labelledby="creator">
+                <h3 id="creator">Connect with Chrixtia</h3>
+                <div className="socials">
+                  {[
+                    [
+                      "Instagram",
+                      "@chrixtia_",
+                      "https://www.instagram.com/chrixtia_/",
+                    ],
+                    ["GitHub", "@chrixtia", "https://github.com/chrixtia"],
+                    ["X", "@Chrixtia_", "https://x.com/Chrixtia_"],
+                    [
+                      "Facebook",
+                      "chrixtian.v",
+                      "https://www.facebook.com/chrixtian.v/",
+                    ],
+                  ].map(([name, handle, url]) => (
+                    <a
+                      key={name}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <b>{name}</b>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <span>{handle}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
                   Lichess puzzles · CC0

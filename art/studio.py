@@ -263,5 +263,6 @@ def branding():
         render("chessi-" + str(size) + ".png", size)
 
 
-branding()
-burst()
+if __name__ == "__main__":
+    branding()
+    burst()

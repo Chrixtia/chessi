@@ -37,23 +37,14 @@ function Count({ value }: { value: number }) {
 }
 
 function Scores({ s }: { s: Profile }) {
-  const placing = !placementEnd(s);
   return (
     <section aria-label="Player scores" className="scores panel">
       <div>
         <Trophy color="#ffca47" fill="#efab24" />
         <span>
-          <small>
-            {placing
-              ? `Placement ${s.history.length}/${placementSize}`
-              : "Puzzle Elo"}
-          </small>
+          <small>{!placementEnd(s) ? "Placement" : "Puzzle Elo"}</small>
           <b>
-            {placing ? (
-              "≈" + s.rating.toLocaleString("en-US")
-            ) : (
-              <Count value={s.rating} />
-            )}
+            {!placementEnd(s) ? "≈" + s.rating : <Count value={s.rating} />}
           </b>
         </span>
       </div>
@@ -192,12 +183,13 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        The first five rated puzzles estimate your Elo. Each result updates the
-        estimate using the difficulty of all puzzles played so far. After
-        placement, Elo changes by 2–7 per puzzle, down to 100. A mistake, hint
-        or pass counts as one loss. Stockfish feedback and time never change
-        Elo. Clean solves earn 3–5 gems plus XP. Aim for 15 seconds per move for
-        full rewards. Retries are unrated.
+        The first {placementSize} rated puzzles set your starting Elo. A clean
+        solve raises your estimate. The first mistake or hint lowers it
+        immediately. Passing or trying again costs nothing extra. After
+        placement, Elo changes by 2–7, down to 100. Harder puzzles give larger
+        gains and smaller losses. Stockfish feedback and time never change Elo.
+        Clean solves earn 3–5 gems plus XP. Aim for 15 seconds per move for full
+        rewards. Retries are unrated.
       </p>
     </>
   );

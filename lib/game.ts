@@ -87,8 +87,7 @@ export function expectedScore(player: number, puzzle: number) {
 const minRating = 100;
 export const placementSize = 5;
 
-// Older players may have completed a variable-length placement. Their graph
-// still starts at the result that established their original rating.
+// Keep the original chart anchor for players who finished adaptive placement.
 export function placementEnd(s: Profile) {
   return (
     s.placementEnd || (s.history.length >= placementSize ? placementSize : 0)
@@ -135,24 +134,18 @@ function predict(history: Result[], puzzleRating: number, solved: boolean) {
 }
 
 function rate(s: Profile, p: Puzzle, score: 0 | 1) {
-  const player = s.rating;
   if (!placementEnd(s)) {
-    const prediction = predict(s.history, p.rating, score === 1);
-    // A legacy profile may have started at a different rating.
-    return {
-      rating: score
-        ? Math.max(player, prediction)
-        : Math.min(player, prediction),
-    };
+    const estimate = predict(s.history, p.rating, score === 1);
+    // An older save may start outside the model's range.
+    return score ? Math.max(s.rating, estimate) : Math.min(s.rating, estimate);
   }
   // Price the upset identically for either side by taking the loser's
   // pre-game win probability. A 50/50 result moves either way by five.
   const upset = score
-    ? expectedScore(p.rating, player)
-    : expectedScore(player, p.rating);
+    ? expectedScore(p.rating, s.rating)
+    : expectedScore(s.rating, p.rating);
   const step = 2 + Math.round(5 * upset);
-  const rating = Math.max(minRating, s.rating + (score ? step : -step));
-  return { rating };
+  return Math.max(minRating, s.rating + (score ? step : -step));
 }
 
 // Only the solver's turns run the clock. Persist the running timestamp so
@@ -191,12 +184,12 @@ export function retry(s: Profile, p: Puzzle): Profile {
 export function assist(s: Profile, p: Puzzle, hint = false): Profile {
   const attempt = s.attempt ?? { id: p.id, elapsed: 0, mistakes: 0 };
   const failed = !attempt.practice && !s.assisted;
-  const update = failed ? rate(s, p, 0) : undefined;
+  const rating = failed ? rate(s, p, 0) : s.rating;
   return {
     ...s,
-    ...update,
+    rating,
     assisted: !attempt.practice,
-    penalty: update ? update.rating - s.rating : s.penalty,
+    penalty: failed ? rating - s.rating : s.penalty,
     streak: failed ? 0 : s.streak,
     attempt: {
       ...attempt,
@@ -226,7 +219,7 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
 
   const clean = !s.assisted && !passed;
   // A failed attempt was already rated at the first mistake or hint.
-  const update = s.assisted ? undefined : rate(s, p, clean ? 1 : 0);
+  const rating = s.assisted ? s.rating : rate(s, p, clean ? 1 : 0);
   const seconds = Math.ceil((attempt?.elapsed ?? 0) / 1000);
   const par = 15 * (p.moves.length / 2);
   const speed = Math.max(0.6, Math.sqrt(par / Math.max(par, seconds)));
@@ -247,14 +240,13 @@ function recordResult(s: Profile, p: Puzzle, passed: boolean): Profile {
     outcome: clean ? "clean" : "failed",
     points,
     xp,
-    delta: update ? update.rating - s.rating : s.penalty,
+    delta: s.assisted ? s.penalty : rating - s.rating,
   };
+  if (!placementEnd(s) && s.history.length + 1 === placementSize)
+    player.placementEnd = placementSize;
   return {
     ...player,
-    ...update,
-    placementEnd:
-      placementEnd(s) ||
-      (s.history.length + 1 === placementSize ? placementSize : 0),
+    rating,
     points: s.points + points,
     xp: s.xp + xp,
     solved: s.solved + Number(clean),

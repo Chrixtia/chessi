@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { celebrationYear } from "../lib/season";
 import {
   initial,
-  ratingHistory,
   placementEnd,
+  ratingHistory,
   match,
   assist,
   finish,

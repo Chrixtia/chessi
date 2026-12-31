@@ -249,6 +249,20 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   const { button, square, snap, start } = ui(page);
   await start();
   await button("Settings").click();
+  const socials = page.getByRole("region", { name: "Connect with Chrixtia" });
+  await expect(socials.getByRole("link")).toHaveCount(4);
+  for (const [name, url] of [
+    ["Instagram", "https://www.instagram.com/chrixtia_/"],
+    ["GitHub", "https://github.com/chrixtia"],
+    ["X", "https://x.com/Chrixtia_"],
+    ["Facebook", "https://www.facebook.com/chrixtian.v/"],
+  ]) {
+    const link = socials.getByRole("link", {
+      name: new RegExp("^" + name + " "),
+    });
+    await expect(link).toHaveAttribute("href", url);
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
   await snap("13-settings");
   await page.getByLabel("Board color").selectOption("Ocean");
   await page.getByLabel("Coordinates").uncheck();
@@ -555,6 +569,7 @@ test("closing during engine analysis preserves the first miss", async ({
       ),
     )
     .toBe(693);
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("≈693");
   await snap("24-analysis");
   await page.reload();
   await expect
@@ -793,15 +808,14 @@ test("Pass appears after two hints and advances without a second penalty or a re
   await expect(page.locator("details")).toContainText("No rewards");
 });
 
-test("adaptive placements include a pass and ignore a replay", async ({
-  page,
-}) => {
+test("five placements include passes and ignore a replay", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { start, solve, button } = ui(page);
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
   await start();
-  await expect(page.getByTitle("Puzzle Elo")).toContainText("Placement");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("≈1000");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("Placement 1/5");
   await solve();
   const first = await saved();
   await button("Retry").click();
@@ -815,7 +829,7 @@ test("adaptive placements include a pass and ignore a replay", async ({
   for (let i = 2; i <= 5; i++) {
     await button("Next puzzle").click();
     await expect(page.getByTitle("Puzzle Elo")).toContainText(
-      `Placement ${i - 1}/5`,
+      `Placement ${i}/5`,
     );
     await button("Hint").click();
     await expect(page.locator(".training")).toContainText("Failed");
@@ -824,7 +838,7 @@ test("adaptive placements include a pass and ignore a replay", async ({
     await expect(button("Next puzzle")).toBeEnabled();
     const current = await saved();
     expect(current.history).toHaveLength(i);
-    expect(current.placementEnd).toBe(i === 5 ? 5 : 0);
+    expect(current.placementEnd ?? 0).toBe(i === 5 ? 5 : 0);
     if (i === 5) break;
     await expect(page.locator(".ratingProgress")).toContainText(
       `Placement ${i}/5 · ≈`,
@@ -1039,4 +1053,21 @@ test("a delayed frame cannot skip the entire opening knight slide", async ({
   expect(
     await page.evaluate(() => performance.getEntriesByName("mid-slide").length),
   ).toBe(1);
+});
+
+test("a black placement shows the black turn indicator", async ({ page }) => {
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, placementSeed: 2 },
+  );
+  await ui(page).start();
+  await expect(page.getByText("Black to move")).toBeVisible();
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/bP.svg",
+  );
+  await expect(page.locator(".turnDisc")).toHaveCSS(
+    "background-color",
+    "rgb(182, 186, 196)",
+  );
 });

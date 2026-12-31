@@ -39,7 +39,6 @@ test("first puzzle and clean rewards", () => {
 });
 test("placement varies the draw, tracks predicted Elo and survives reloads", () => {
   const openings = new Set<string>();
-
   for (let seed = 0; seed < 12; seed++) {
     let player: typeof initial = { ...initial, placementSeed: seed };
     openings.add(match(player).id);
@@ -59,6 +58,7 @@ test("placement varies the draw, tracks predicted Elo and survives reloads", () 
       const win = seed % 3 === 0 || (seed % 3 === 1 && seen.size % 2 === 1);
       const rated = finish(win ? player : assist(player, puzzle), puzzle);
       assert.ok(rated.history.length <= 5);
+      assert.equal(rated.rating - player.rating, rated.history.at(-1)!.delta);
       player = loadProfile(JSON.stringify(rated));
       assert.deepEqual(player, rated);
     }
@@ -93,7 +93,6 @@ test("one loss survives mistakes, hints and reloads with no solve or rewards", (
   const again = assist(loadProfile(JSON.stringify(miss)), p);
   assert.equal(match(again).id, p.id);
   const end = finish(assist(again, p, true), p);
-  assert.equal(miss.penalty, -307);
   assert.equal(end.rating, miss.rating);
   assert.deepEqual([end.points, end.xp, end.solved, end.streak], [0, 0, 0, 0]);
   assert.equal(end.history[0].outcome, "failed");
@@ -391,7 +390,8 @@ test("all 32 placement paths recalculate immediately and settle after exactly fi
         assert.equal(assist(reload, puzzle, true).rating, player.rating);
       }
       const completed = finish(player, puzzle);
-      if (!solved) assert.equal(completed.rating, player.rating);
+      if (solved) assert.ok(completed.rating > previous + 7);
+      else assert.equal(completed.rating, player.rating);
       assert.equal(
         completed.history.at(-1)!.delta,
         completed.rating - previous,
@@ -402,6 +402,22 @@ test("all 32 placement paths recalculate immediately and settle after exactly fi
     const after = assist(player, match(player));
     assert.ok(after.penalty >= -7 && after.penalty <= -2);
   }
+});
+
+test("the fifth puzzle recalculates Elo for a mistake immediately and only once", () => {
+  let s = initial;
+  for (let i = 0; i < 4; i++) s = finish(s, match(s));
+  const puzzle = match(s);
+  const failed = assist(s, puzzle);
+  assert.ok(s.rating - failed.rating > 100);
+  assert.equal(placementEnd(failed), 0);
+  const resumed = loadProfile(JSON.stringify(failed));
+  const result = finish(assist(resumed, puzzle, true), puzzle);
+  assert.equal(result.rating, failed.rating);
+  assert.equal(placementEnd(result), 5);
+  assert.equal(result.history.at(-1)!.delta, failed.rating - s.rating);
+  const next = assist(result, match(result));
+  assert.ok(next.penalty >= -7 && next.penalty <= -2);
 });
 
 test("migrate unfinished estimates and preserve completed variable placements", () => {
@@ -443,4 +459,14 @@ test("migrate unfinished estimates and preserve completed variable placements", 
   );
   assert.equal(existing.rating, 2120);
   assert.equal(placementEnd(existing), 6);
+});
+
+test("early completed placements keep their original graph anchor", () => {
+  const history = Array(4).fill(finish(initial, p).history[0]);
+  const placed = { ...initial, rating: 1789, placementEnd: 4, history };
+  assert.deepEqual(
+    loadProfile(JSON.stringify({ ...placed, deviation: 145 })),
+    placed,
+  );
+  assert.ok(finish(placed, match(placed)).rating <= 1796);
 });
