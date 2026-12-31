@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p public/map
 FIRST=1 LAST=1 SAMPLES=1 SIZE=320 SAVE=1 blender -b -t 4 --python-exit-code 1 -P art/worlds.py
 SAMPLES=16 SIZE=900 ATLAS=1 blender -b -t 4 --python-exit-code 1 -P art/worlds.py
+SAMPLES=16 SIZE=1200 blender -b -t 4 --python-exit-code 1 -P art/landmarks.py
 for file in art/world-*.png; do
  convert "$file" -quality 92 "public/map/$(basename "$file" .png).webp"
 done

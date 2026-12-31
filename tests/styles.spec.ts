@@ -1,5 +1,9 @@
+import { seededProfile, seedMotion } from "./fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { initial, finish, match, assist } from "../lib/game";
+
+// These tests intercept individual asset requests. The offline suite runs with a real worker.
+test.use({ storageState: seededProfile, serviceWorkers: "block" });
 
 function controls(page: Page) {
   return {
@@ -20,6 +24,54 @@ function controls(page: Page) {
     },
   };
 }
+test("home shows the current world, stage and adaptive placement guidance", async ({
+  page,
+}) => {
+  let player = initial;
+  for (let i = 0; i < 4; i++) player = finish(player, match(player));
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...player, xp: 1135, pawn: "Fox", owned: ["Fox"] },
+  );
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const banner = page.locator(".worldBanner");
+  await expect(banner).toContainText("Snowcap Summit");
+  await expect(banner).toContainText("Stage 2 of 20");
+  await expect(banner.locator('image[href="/map/fox.webp"]')).toBeVisible();
+  await expect(page.locator(".feedback")).toContainText(
+    "Puzzle 5 of 5 to estimate your Elo.",
+  );
+  await button("Explore maps").click();
+  await expect(page.locator(".worldTitle")).toContainText("Snowcap Summit");
+  await expect(page.getByRole("status")).toHaveText("Stage 2 of 20");
+});
+
+test("short screens retain level progress and both hints leave room for Pass", async ({
+  page,
+}) => {
+  await seedMotion(page, "reduced");
+  const { button } = controls(page);
+  await page.goto("/");
+  await button("Start").click();
+  await button("Hint").click();
+  await button("Hint").click();
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [375, 667],
+    [568, 320],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".player .level")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".board")).toBeInViewport({ ratio: 1 });
+    await expect(button("Pass")).toBeInViewport({ ratio: 1 });
+    await expect(button("Flip board")).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("shop previews, equipped pieces, board and pawn survive reload", async ({
   page,
 }) => {
@@ -159,7 +211,10 @@ test("the graph exposes actual Elo values and supports keyboard inspection", asy
   );
   await capture("37-statistics");
   await slider.press("Home");
-  await expect(slider).toHaveAttribute("aria-valuetext", /^Puzzle 5,/);
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    new RegExp("^Puzzle " + s.placementEnd + ","),
+  );
 });
 
 test("New Year theme expires on a live tab", async ({ page }) => {
@@ -329,7 +384,9 @@ test("inspect a 3D set, buy it once, then recolor it for free", async ({
   await page.reload();
   await button("Shop").click();
   await expect(button("Buy Regal for 160 gems")).toBeDisabled();
-  await button("Preview Jade in 3D").click();
+  await expect(page.getByRole("dialog")).not.toContainText("3D");
+  await expect(button("Preview Jade").locator(".piecePreview")).toBeVisible();
+  await button("Preview Jade").click();
   const turn = page.getByRole("slider", { name: "Rotate board" });
   await expect(turn).toBeVisible({ timeout: 20000 });
   await turn.press("ArrowRight");
@@ -399,6 +456,7 @@ test("statistics animate on open and keep the full history scrollable without a 
   page,
 }) => {
   const { button } = controls(page);
+  await seedMotion(page, "system");
   let player = initial;
   for (let i = 0; i < 12; i++) player = finish(player, match(player));
   await page.addInitScript((s) => {
@@ -437,6 +495,7 @@ test("statistics animate on open and keep the full history scrollable without a 
   await expect(oldest).toBeInViewport();
   await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   await page.evaluate(() => performance.clearMarks());
   await button("Statistics").click();
   await expect(elo).toHaveText(player.rating.toLocaleString("en-US"));
@@ -446,7 +505,7 @@ test("statistics animate on open and keep the full history scrollable without a 
 test("short landscape result map keeps the pawn clear of the controls", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = controls(page);
   await page.goto("/");
   for (const action of ["Start", "Hint", "Hint", "Pass"])
@@ -463,7 +522,7 @@ test("short landscape result map keeps the pawn clear of the controls", async ({
 test("home and statistics use the same flame colors as a streak builds", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = controls(page);
   await page.goto("/");
   for (const [streak, color] of [
@@ -489,4 +548,153 @@ test("home and statistics use the same flame colors as a streak builds", async (
     await expect(flame).toHaveCSS("filter", "none");
     await button("Close").click();
   }
+});
+
+test("Full is the default even on reduced-motion devices and animates Pass after reload", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "animate", { value: undefined });
+    Object.defineProperty(document, "startViewTransition", {
+      value: undefined,
+    });
+    document.addEventListener("animationstart", ({ animationName }) =>
+      performance.mark(animationName),
+    );
+  });
+  const { button } = controls(page);
+  await page.goto("/");
+  const flame = page.locator(".flameBody").first();
+  await expect(button("Start")).toBeEnabled();
+  await expect(flame).toHaveCSS("animation-name", "flicker");
+  await expect(button("Enable animations")).toBeHidden();
+  await button("Settings").click();
+  await expect(page.getByLabel("Animations")).toHaveValue("full");
+  await page.reload();
+  await expect(button("Start")).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => performance.getEntriesByName("launch-land").length,
+    ),
+  ).toBe(32);
+  await page.evaluate(() => {
+    const sample = () => {
+      const map = document.querySelector("main.mapPage");
+      if (map) {
+        const opacity = Number(getComputedStyle(map).opacity);
+        if (opacity > 0 && opacity < 1) performance.mark("map-fade");
+        if (opacity === 1) return;
+      }
+      const knight = document.querySelector('[data-square="e4"] img');
+      if (
+        knight &&
+        Math.abs(new DOMMatrix(getComputedStyle(knight).transform).e) > 1
+      )
+        performance.mark("knight-slide");
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  for (const action of ["Start", "Hint", "Hint", "Pass"])
+    await button(action).click();
+  await expect(button("Home")).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ["knight-slide", "map-fade"].map(
+          (key) => performance.getEntriesByName(key).length > 0,
+        ),
+      ),
+    )
+    .toEqual([true, true]);
+  await button("Home").click();
+  await button("Settings").click();
+  const motion = page.getByLabel("Animations");
+  await motion.selectOption("reduced");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(flame).toHaveCSS("animation-name", "none");
+  await motion.selectOption("system");
+  await expect(flame).toHaveCSS("animation-name", "flicker");
+});
+
+test("the home screen can enable full motion when the browser asks for reduced motion", async ({
+  page,
+}) => {
+  await seedMotion(page, "system");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const enable = button("Enable animations");
+  await expect(enable).toBeInViewport();
+  await enable.click();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "flicker",
+  );
+  await expect(enable).toBeHidden();
+  await page.reload();
+  await button("Settings").click();
+  await expect(page.getByLabel("Animations")).toHaveValue("full");
+  await page.getByLabel("Animations").selectOption("reduced");
+  await button("Close").click();
+  await page.reload();
+  await expect(button("Start")).toBeEnabled();
+  await expect(enable).toBeHidden();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+});
+
+test("Map and Home still animate if the browser blocks or skips a snapshot", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    let first = true;
+    Object.defineProperty(document, "startViewTransition", {
+      value: (update: () => void) => {
+        if (first) {
+          first = false;
+          throw new DOMException("Snapshots blocked", "NotSupportedError");
+        }
+        return {
+          ready: Promise.reject(new DOMException("Skipped", "AbortError")),
+          updateCallbackDone: Promise.resolve().then(update),
+        };
+      },
+    });
+    function sample() {
+      const screen = document.querySelector("main");
+      if (screen) {
+        const opacity = Number(getComputedStyle(screen).opacity);
+        if (opacity > 0 && opacity < 1)
+          performance.mark(
+            screen.matches(".mapPage") ? "map-fade" : "home-fade",
+          );
+      }
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  for (const [action, mark] of [
+    ["Explore maps", "map-fade"],
+    ["Back to start", "home-fade"],
+  ]) {
+    await button(action).click();
+    await expect
+      .poll(() =>
+        page.evaluate((key) => performance.getEntriesByName(key).length, mark),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator("main")).toHaveCSS("opacity", "1");
+  }
+  await expect(button("Start")).toBeEnabled();
+  expect(errors).toEqual([]);
 });

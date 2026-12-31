@@ -1,6 +1,11 @@
+import { seededProfile, seedMotion } from "./fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { initial, match } from "../lib/game";
 import { worlds } from "../lib/trail";
+
+// These tests intercept individual asset requests. The offline suite runs with a real worker.
+test.use({ storageState: seededProfile, serviceWorkers: "block" });
+
 function ui(page: Page) {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -94,7 +99,7 @@ test("solve by click and drag, advance the pawn, keep history private", async ({
   await snap("04-continuation");
   await expect(square("f7")).toBeEnabled();
   await square("f7").dragTo(square("d7"));
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("+4 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+378 Elo");
   await expect(page.locator(".mapCard")).toContainText("+4 gems");
   await expect(page.locator(".mapCard")).toContainText("+25 XP");
   await expect(button("Stage 2 current")).toBeVisible();
@@ -165,6 +170,7 @@ test("a winning capture without mate leaves the king standing", async ({
 }) => {
   const s = {
     ...initial,
+    placementSeed: 47,
     rating: 953,
     history: [
       {
@@ -198,6 +204,8 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await start();
   await square("e5").click();
   await square("c6").click();
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("≈693");
+  await expect(page.locator(".training .eloChange")).toHaveText("−307 Elo");
   await expect(page.locator(".feedback")).toContainText("Bxc6", {
     timeout: 30000,
   });
@@ -210,13 +218,17 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await button("Retry").click();
   await expect(square("e5")).toHaveAttribute("aria-label", "e5 white knight");
   await button("Hint").click();
-  await expect(page.locator(".hint")).toHaveCount(0);
+  await expect(page.locator(".hint")).toHaveCount(1);
+  await expect(square("f3")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toHaveCount(0);
+  await expect(page.locator(".feedback")).not.toContainText("f7");
   await snap("10-idea");
   await button("Hint").click();
   await expect(button("Hint")).toBeDisabled();
   await expect(square("f3")).toHaveClass(/hint/);
   await expect(page.locator(".hint")).toHaveCount(2);
   await expect(square("f7")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toBeVisible();
   await expect(page.locator(".feedback")).toContainText("Move f3 → f7");
   await expect(page.locator(".feedback")).not.toContainText("d7");
   await snap("11-piece-hint");
@@ -225,7 +237,7 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−307 Elo");
   await expect(page.locator(".mapCard")).not.toContainText("+0");
   await page.waitForTimeout(1300);
   await expect(button("Stage 1 current")).toBeVisible();
@@ -241,6 +253,20 @@ test("settings, board themes and responsive layout", async ({ page }) => {
   const { button, square, snap, start } = ui(page);
   await start();
   await button("Settings").click();
+  const socials = page.getByRole("region", { name: "Connect with Chrixtia" });
+  await expect(socials.getByRole("link")).toHaveCount(4);
+  for (const [name, url] of [
+    ["Instagram", "https://www.instagram.com/chrixtia_/"],
+    ["GitHub", "https://github.com/chrixtia"],
+    ["X", "https://x.com/Chrixtia_"],
+    ["Facebook", "https://www.facebook.com/chrixtian.v/"],
+  ]) {
+    const link = socials.getByRole("link", {
+      name: new RegExp("^" + name + " "),
+    });
+    await expect(link).toHaveAttribute("href", url);
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
   await snap("13-settings");
   await page.getByLabel("Board color").selectOption("Ocean");
   await page.getByLabel("Coordinates").uncheck();
@@ -292,7 +318,7 @@ test("settings, board themes and responsive layout", async ({ page }) => {
     expect(controls.y + controls.height).toBeLessThanOrEqual(height);
     if (width > height || width > 960) {
       expect(player.x).toBeGreaterThan(board.x + board.width);
-      expect(height < 650 ? header.y : player.y).toBeCloseTo(board.y, 0);
+      expect(player.y).toBeCloseTo(board.y, 0);
       expect(feedback.y).toBeGreaterThan(player.y + player.height);
     } else {
       expect(player.y + player.height).toBeLessThan(board.y);
@@ -393,6 +419,12 @@ test("every biome has its own image and the selector wraps", async ({
         title.replaceAll(" ", "-"),
       650,
     );
+    if (i === worlds.length - 1) {
+      await map.evaluate((el) => (el.scrollTop = 0));
+      await expect(page.getByText("End of map", { exact: true })).toBeVisible();
+      await expect(page.getByTitle("Travel to Pinecrest")).toHaveCount(0);
+      await expect(button("Stage 20 locked")).toBeVisible();
+    }
     await button("Next map").click();
   }
   await expect(page.locator(".worldTitle")).toContainText(worlds[0][0]);
@@ -487,6 +519,7 @@ test("500 XP unlocks map two and other browsers stay at one", async ({
 test("underpromotion selector and queen promotion", async ({ page }) => {
   const s = {
     ...initial,
+    placementSeed: 21,
     rating: 1190,
     history: [
       {
@@ -548,7 +581,8 @@ test("closing during engine analysis preserves the first miss", async ({
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(995);
+    .toBe(693);
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("≈693");
   await snap("24-analysis");
   await page.reload();
   await expect
@@ -557,7 +591,7 @@ test("closing during engine analysis preserves the first miss", async ({
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(995);
+    .toBe(693);
   await ui(page).button("Continue").click();
   await expect(ui(page).button("Hint")).toBeEnabled();
   await square("f3").click();
@@ -565,7 +599,7 @@ test("closing during engine analysis preserves the first miss", async ({
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await square("f7").click();
   await square("d7").click();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−307 Elo");
   await expect(page.locator(".mapCard")).not.toContainText("+0");
 });
 
@@ -585,7 +619,7 @@ test("engine fallback lets the player retry", async ({ page }) => {
 test("an older failed save keeps its existing XP with reduced motion", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   await page.addInitScript(
     (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
     { ...initial, xp: 20, assisted: true, penalty: -17 },
@@ -699,7 +733,7 @@ test("a longer solve keeps Elo but earns fewer points and XP on the same puzzle"
     new Date(await page.evaluate(() => Date.now() + 120000)),
   );
   await solve();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("+4 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("+378 Elo");
   await expect(page.locator(".mapCard")).toContainText("+3 gems");
   await expect(page.locator(".mapCard")).toContainText("+15 XP");
 });
@@ -740,15 +774,15 @@ test("Pass appears after two hints and advances without a second penalty or a re
 }) => {
   const { start, button, square } = ui(page);
   await start();
-  await expect(button("Hint")).toHaveAccessibleDescription(/5 Elo/);
+  await expect(button("Hint")).toHaveAccessibleDescription(/307 Elo/);
   const pass = button("Pass");
   await expect(pass).toHaveCount(0);
   await button("Hint").click();
   await expect(pass).toHaveCount(0);
-  await expect(page.locator(".training .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".training .eloChange")).toHaveText("−307 Elo");
   await expect(button("Hint")).toHaveAccessibleDescription(/no further/i);
   await button("Hint").click();
-  await expect(page.locator(".training .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".training .eloChange")).toHaveText("−307 Elo");
   await expect(page.getByRole("heading", { name: "Best move" })).toBeVisible();
   await expect(pass).toBeEnabled();
   await expect
@@ -757,7 +791,7 @@ test("Pass appears after two hints and advances without a second penalty or a re
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(995);
+    .toBe(693);
   await square("f3").click();
   await expect(page.locator(".selected")).toHaveCount(1);
   await pass.click();
@@ -777,23 +811,24 @@ test("Pass appears after two hints and advances without a second penalty or a re
         () => JSON.parse(localStorage.getItem("chessi.v1")!).rating,
       ),
     )
-    .toBe(995);
+    .toBe(693);
   await button("Statistics").click();
   await expect(page.locator("summary")).toContainText("#slBiS");
   await expect(page.locator("summary")).toContainText("Failed (pass)");
-  await expect(page.locator("summary .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator("summary .eloChange")).toHaveText("−307 Elo");
   await expect(page.locator(".summary").first()).toContainText("Solved 0");
   await page.locator("summary").click();
   await expect(page.locator("details")).toContainText("No rewards");
 });
 
-test("five placements include a pass and ignore a replay", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("five placements include passes and ignore a replay", async ({ page }) => {
+  await seedMotion(page, "reduced");
   const { start, solve, button } = ui(page);
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!));
   await start();
-  await expect(page.getByTitle("Puzzle Elo")).toContainText("0/5");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("≈1000");
+  await expect(page.getByTitle("Puzzle Elo")).toContainText("Placement 1/5");
   await solve();
   const first = await saved();
   await button("Retry").click();
@@ -806,27 +841,25 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
   expect(await saved()).toEqual(first);
   for (let i = 2; i <= 5; i++) {
     await button("Next puzzle").click();
-    if (i === 3) {
-      await expect(page.getByText("Black to move")).toBeVisible();
-      await expect(page.locator(".turnDisc img")).toHaveAttribute(
-        "src",
-        "/merida/bP.svg",
-      );
-      await expect(page.locator(".turnDisc")).toHaveCSS(
-        "background-color",
-        "rgb(182, 186, 196)",
-      );
-    }
+    await expect(page.getByTitle("Puzzle Elo")).toContainText(
+      `Placement ${i}/5`,
+    );
     await button("Hint").click();
     await expect(page.locator(".training")).toContainText("Failed");
     await button("Hint").click();
     await button("Pass").click();
     await expect(button("Next puzzle")).toBeEnabled();
-    if (i < 5)
-      await expect(page.getByText(`Placement ${i} of 5`)).toBeVisible();
+    const current = await saved();
+    expect(current.history).toHaveLength(i);
+    expect(current.placementEnd ?? 0).toBe(i === 5 ? 5 : 0);
+    if (i === 5) break;
+    await expect(page.locator(".ratingProgress")).toContainText(
+      `Placement ${i}/5 · ≈`,
+    );
   }
   const final = await saved();
   expect(final.history).toHaveLength(5);
+  expect(final.placementEnd).toBe(final.history.length);
   expect(final.solved).toBe(1);
   await expect(
     page.getByText(
@@ -842,7 +875,7 @@ test("five placements include a pass and ignore a replay", async ({ page }) => {
 test("rated losses reconcile the displayed totals and the floor shows no change", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   const { button } = ui(page);
   const history = ["slBiS", "KxNQA", "06YCj", "I4Cm8", "nX5OX"].map((id) => ({
     id,
@@ -926,7 +959,7 @@ test("Home saves the result and leaves the next puzzle unstarted", async ({
   await expect(page.locator(".hint")).toHaveCount(0);
   expect(await saved()).toEqual(replayed);
   await button("Start").click();
-  await expect(page.getByText("Black to move")).toBeVisible();
+  await expect(page.getByText("White to move")).toBeVisible();
 });
 
 test("the horse pauses a reply, then Continue restores the next move and streak", async ({
@@ -934,7 +967,7 @@ test("the horse pauses a reply, then Continue restores the next move and streak"
 }) => {
   await page.addInitScript(
     (s) => {
-      if (!localStorage.getItem("chessi.v1"))
+      if (!JSON.parse(localStorage.getItem("chessi.v1") ?? "{}").attempt)
         localStorage.setItem("chessi.v1", JSON.stringify(s));
     },
     { ...initial, streak: 4 },
@@ -992,8 +1025,100 @@ test("pausing a hinted puzzle retains the hint, pass and single loss", async ({
   await button("Continue").click();
   await expect(page.locator('.feedback[data-hint="move"]')).toBeVisible();
   await button("Pass").click();
-  await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
+  await expect(page.locator(".mapCard .eloChange")).toHaveText("−307 Elo");
   await expect(page.locator(".streakBadge")).toHaveCount(0);
+});
+
+test("a delayed frame cannot skip the entire opening knight slide", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Delay frames longer than the 210 ms slide, as on a busy renderer.
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      frame(() => setTimeout(() => callback(performance.now()), 240));
+  });
+  const { button, square } = ui(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await page.evaluate(() => {
+    function sample() {
+      const knight = document.querySelector(
+        '[aria-label="e4 black knight"] img',
+      );
+      if (knight) {
+        const offset = Math.abs(
+          new DOMMatrix(getComputedStyle(knight).transform).e,
+        );
+        const size = knight.closest("button")!.getBoundingClientRect().width;
+        if (offset > 1 && offset < size - 1) {
+          performance.mark("mid-slide");
+          return;
+        }
+      }
+      if (!document.querySelector('[data-square="e4"]:enabled'))
+        requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  await button("Start").click();
+  await expect(square("e4")).toBeEnabled({ timeout: 15000 });
+  expect(
+    await page.evaluate(() => performance.getEntriesByName("mid-slide").length),
+  ).toBe(1);
+});
+
+test("a black placement shows the black turn indicator", async ({ page }) => {
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, placementSeed: 2 },
+  );
+  await ui(page).start();
+  await expect(page.getByText("Black to move")).toBeVisible();
+  await expect(page.locator(".turnDisc img")).toHaveAttribute(
+    "src",
+    "/merida/bP.svg",
+  );
+  await expect(page.locator(".turnDisc")).toHaveCSS(
+    "background-color",
+    "rgb(182, 186, 196)",
+  );
+});
+
+test("an older four-game placement resumes an expanded puzzle after a download failure", async ({
+  page,
+}) => {
+  const { button, square } = ui(page);
+  const saved = {
+    ...initial,
+    placementEnd: 4,
+    history: ["slBiS", "KxNQA", "06YCj", "I4Cm8"].map((id) => ({
+      id,
+      outcome: "clean",
+      delta: 5,
+      points: 4,
+      xp: 25,
+    })),
+    attempt: { id: "1y4y4", elapsed: 100, mistakes: 0 },
+  };
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  await page.evaluate(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    saved,
+  );
+  await page.route("**/tactics.gz", (route) => route.abort(), { times: 1 });
+  await page.reload();
+  await expect(page.getByText(/Unable to load your puzzle pack/)).toBeVisible();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("chessi.v1")!)),
+  ).toEqual(saved);
+  await button("Retry").click();
+  await button("Continue").click();
+  await button("Hint").click();
+  await expect(square("f4")).toHaveClass(/hint/);
+  await button("Hint").click();
+  await expect(square("e2")).toHaveClass(/hint/);
 });
 
 test("keyboard play uses one board tab stop and follows the displayed orientation", async ({
@@ -1020,6 +1145,11 @@ test("keyboard play uses one board tab stop and follows the displayed orientatio
   await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
   await expect(square("f7")).toBeEnabled();
   await expect(square("f7")).toBeFocused();
+  await expect(page.locator(".recentMoves li")).toHaveText([
+    "Nxe4",
+    "Qxf7+",
+    "Kd8",
+  ]);
   await page.keyboard.press("Enter");
   for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
   await expect(square("d7")).toBeFocused();
@@ -1038,7 +1168,7 @@ test("home shows the saved map and keeps actions in reach across screen sizes", 
   await page.goto("/");
   await expect(button("Start")).toBeEnabled();
   const map = button("Explore maps");
-  await expect(page.locator(".mapLink")).toContainText("Cherry Grove");
+  await expect(page.locator(".worldBanner")).toContainText("Cherry Grove");
   await expect(map).toHaveAccessibleDescription(
     "Cherry Grove, map 4, stage 18 of 20",
   );

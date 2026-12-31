@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import { useLayoutEffect, useState } from "react";
 import { gsap } from "gsap";
 import { StreakFlame } from "./Streak";
@@ -11,24 +12,26 @@ import {
 } from "lucide-react";
 import { EloChange, Rewards } from "./ScoreChange";
 import { levelProgress, maxLevel } from "../lib/trail";
-import { placementSize, type Profile } from "../lib/game";
+import { placementEnd, placementSize, type Profile } from "../lib/game";
 
 function Count({ value }: { value: number }) {
   const [shown, setShown] = useState(value);
   useLayoutEffect(() => {
-    const motion = gsap.matchMedia();
-    motion.add("(prefers-reduced-motion: no-preference)", () => {
-      const counter = { n: 0 };
-      setShown(0);
-      gsap.to(counter, {
-        n: value,
-        duration: 0.65,
-        ease: "power2.out",
-        onUpdate: () => setShown(Math.round(counter.n)),
-      });
-      return () => setShown(value);
+    if (reducedMotion()) {
+      setShown(value);
+      return;
+    }
+    const counter = { n: 0 };
+    setShown(0);
+    const tween = gsap.to(counter, {
+      n: value,
+      duration: 0.65,
+      ease: "power2.out",
+      onUpdate: () => setShown(Math.round(counter.n)),
     });
-    return () => motion.revert();
+    return () => {
+      tween.kill();
+    };
   }, [value]);
   return shown.toLocaleString("en-US");
 }
@@ -39,15 +42,9 @@ function Scores({ s }: { s: Profile }) {
       <div>
         <Trophy color="#ffca47" fill="#efab24" />
         <span>
-          <small>
-            {s.history.length < placementSize ? "Placement" : "Puzzle Elo"}
-          </small>
+          <small>{!placementEnd(s) ? "Placement" : "Puzzle Elo"}</small>
           <b>
-            {s.history.length < placementSize ? (
-              s.history.length + "/" + placementSize
-            ) : (
-              <Count value={s.rating} />
-            )}
+            {!placementEnd(s) ? "≈" + s.rating : <Count value={s.rating} />}
           </b>
         </span>
       </div>
@@ -186,11 +183,13 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        Your first five rated puzzles estimate your puzzle Elo. Rated puzzles
-        change Elo by 2–7, down to 100. Harder puzzles give larger gains and
-        smaller losses. A mistake, hint or pass counts as one loss. Stockfish
-        feedback and time never change Elo. Clean solves earn 3–5 gems plus XP.
-        Aim for 15 seconds per move for full rewards. Retries are unrated.
+        The first {placementSize} rated puzzles set your starting Elo. A clean
+        solve raises your estimate. The first mistake or hint lowers it
+        immediately. Passing or trying again costs nothing extra. After
+        placement, Elo changes by 2–7, down to 100. Harder puzzles give larger
+        gains and smaller losses. Stockfish feedback and time never change Elo.
+        Clean solves earn 3–5 gems plus XP. Aim for 15 seconds per move for full
+        rewards. Retries are unrated.
       </p>
     </>
   );

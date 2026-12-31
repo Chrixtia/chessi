@@ -4,6 +4,7 @@ import {
   initial,
   assist,
   retry,
+  placementEnd,
   placementSize,
   clock,
   expectedScore,
@@ -29,52 +30,74 @@ test("first puzzle and clean rewards", () => {
   const win = finish(initial, p);
   assert.deepEqual(
     [win.rating, win.points, win.xp, win.streak, win.solved],
-    [1004, 4, 25, 1, 1],
+    [1378, 4, 25, 1, 1],
   );
   const next = match(win);
   assert.notEqual(next.id, p.id);
-  assert.ok(Math.abs(next.rating - (win.estimate! + 350)) < 10);
+  assert.ok(Math.abs(next.rating - win.rating) <= 30);
   assert.deepEqual(loadProfile(JSON.stringify(win)), win);
 });
-test("five adaptive placements update difficulty and uncertainty across reloads", () => {
-  assert.equal(placementSize, 5);
-  for (const win of [true, false]) {
-    let player = initial;
-    let rd = 350;
-    const seen = new Set();
-    for (let i = 0; i < placementSize; i++) {
+test("placement varies the draw, tracks predicted Elo and survives reloads", () => {
+  const openings = new Set<string>();
+  for (let seed = 0; seed < 12; seed++) {
+    let player: typeof initial = { ...initial, placementSeed: seed };
+    openings.add(match(player).id);
+    const seen = new Set<string>();
+    while (!placementEnd(player)) {
+      const target = player.rating;
       const puzzle = match(player);
+      const best = Math.min(
+        ...puzzles
+          .filter((p) => !seen.has(p.id))
+          .map((p) => Math.abs(p.rating - target)),
+      );
+      assert.ok(Math.abs(puzzle.rating - target) <= best + 25);
+      assert.equal(match(loadProfile(JSON.stringify(player))).id, puzzle.id);
       assert.ok(!seen.has(puzzle.id));
       seen.add(puzzle.id);
+      const win = seed % 3 === 0 || (seed % 3 === 1 && seen.size % 2 === 1);
       const rated = finish(win ? player : assist(player, puzzle), puzzle);
-      const delta = rated.history.at(-1)!.delta;
-      assert.ok(win ? delta >= 2 && delta <= 7 : delta >= -7 && delta <= -2);
-      if (i < placementSize - 1)
-        assert.equal(rated.rating, player.rating + delta);
-      else assert.equal(rated.estimate, undefined);
-      assert.ok(rated.deviation! < rd);
-      rd = rated.deviation!;
+      assert.ok(rated.history.length <= 5);
+      assert.equal(rated.rating - player.rating, rated.history.at(-1)!.delta);
       player = loadProfile(JSON.stringify(rated));
+      assert.deepEqual(player, rated);
     }
     assert.equal(player.history.length, 5);
-    assert.equal(player.rating, win ? 2002 : 502);
-    if (win) assert.ok(Math.abs(match(player).rating - player.rating) < 10);
+    assert.equal(player.history.length, placementEnd(player));
+    if (seed % 3 === 0) assert.ok(player.rating > 2100);
+    if (seed % 3 === 2) assert.ok(player.rating < 600);
   }
+  assert.ok(openings.size >= 10);
+});
+
+test("players placed on the old five-result system keep their starting Elo", () => {
+  const history = puzzles.slice(0, 5).map(({ id }) => ({
+    id,
+    delta: 4,
+    points: 4,
+    xp: 25,
+    outcome: "clean" as const,
+  }));
+  const player = loadProfile(
+    JSON.stringify({ ...initial, rating: 1789, history }),
+  );
+  assert.equal(placementEnd(player), 5);
+  const next = finish(player, match(player));
+  assert.equal(next.rating, 1789 + next.history.at(-1)!.delta);
 });
 
 test("one loss survives mistakes, hints and reloads with no solve or rewards", () => {
   const miss = assist({ ...initial, streak: 3 }, p);
-  assert.equal(miss.rating, 995);
+  assert.equal(miss.rating, 693);
   assert.equal(miss.streak, 0);
   const again = assist(loadProfile(JSON.stringify(miss)), p);
   assert.equal(match(again).id, p.id);
   const end = finish(assist(again, p, true), p);
-  assert.equal(end.deviation, miss.deviation);
   assert.equal(end.rating, miss.rating);
   assert.deepEqual([end.points, end.xp, end.solved, end.streak], [0, 0, 0, 0]);
   assert.equal(end.history[0].outcome, "failed");
   assert.equal(end.history[0].mistakes, 2);
-  assert.equal(end.history[0].delta, -5);
+  assert.equal(end.history[0].delta, -307);
   assert.equal(loadProfile("{").rating, 1000);
 });
 
@@ -250,9 +273,13 @@ test("a pass advances even when the puzzle pool resets", () => {
 });
 
 test("rating updates use 5 per even match and never go below the floor", () => {
-  const veteran = { ...initial, rating: p.rating, deviation: 75 };
-  assert.equal(finish(veteran, p).history[0].delta, 5);
-  assert.equal(finish(assist(veteran, p), p).history[0].delta, -5);
+  const veteran = {
+    ...initial,
+    rating: p.rating,
+    history: Array(5).fill(finish(initial, p).history[0]),
+  };
+  assert.equal(finish(veteran, p).history.at(-1)!.delta, 5);
+  assert.equal(finish(assist(veteran, p), p).history.at(-1)!.delta, -5);
   assert.equal(assist({ ...veteran, rating: 100 }, p).rating, 100);
 });
 
@@ -268,26 +295,29 @@ test("placement results use the rating of each puzzle, not just the total wins",
   assert.ok(run(150) > run(-150));
 });
 
-test("adaptive placement lowers modelled error across all 32 result sequences", () => {
-  const skills = [600, 900, 1200, 1500, 1800, 2100, 2400];
-  function meanError(adaptive: boolean) {
-    function error(player: typeof initial, skill: number): number {
-      if (player.history.length === placementSize)
-        return Math.abs(player.rating - skill);
-      // Clear the streak only for the control group's puzzle selection.
-      const puzzle = match(adaptive ? player : { ...player, streak: 0 });
-      const chance = expectedScore(skill, puzzle.rating);
-      return (
-        chance * error(finish(player, puzzle), skill) +
-        (1 - chance) * error(finish(assist(player, puzzle), puzzle), skill)
-      );
+test("adaptive placement improves on a fixed opening sequence for a range of skills", () => {
+  // Use the same simulated success thresholds for both schedules.
+  function error(adaptive: boolean) {
+    let total = 0;
+    for (const skill of [600, 900, 1200, 1500, 1800, 2100, 2400]) {
+      for (let run = 0; run < 12; run++) {
+        let s: typeof initial = { ...initial, placementSeed: run };
+        for (let i = 0; i < placementSize && !placementEnd(s); i++) {
+          const puzzle = adaptive ? match(s) : puzzles[i];
+          const threshold = ((run * 37 + i * 23) % 101) / 101;
+          s = finish(
+            expectedScore(skill, puzzle.rating) > threshold
+              ? s
+              : assist(s, puzzle),
+            puzzle,
+          );
+        }
+        total += Math.abs(skill - s.rating);
+      }
     }
-    return (
-      skills.reduce((sum, skill) => sum + error(initial, skill), 0) /
-      skills.length
-    );
+    return total;
   }
-  assert.ok(meanError(true) < meanError(false));
+  assert.ok(error(true) < error(false));
 });
 
 test("a loss cannot raise a legacy rating below the new floor", () => {
@@ -299,8 +329,8 @@ test("a loss cannot raise a legacy rating below the new floor", () => {
 });
 
 test("Elo is symmetric and bounded for every rating gap and gems stay in range", () => {
-  const history = Array(placementSize).fill(finish(initial, p).history[0]);
-  const player = { ...initial, rating: 1600, history, deviation: 350 };
+  const history = Array(5).fill(finish(initial, p).history[0]);
+  const player = { ...initial, rating: 1600, history };
   const changes = new Set<number>();
   const awards = new Set<number>();
   for (let gap = -1400; gap <= 1400; gap += 10) {
@@ -342,4 +372,101 @@ test("a save resumes only on a legal solver turn and keeps the current hint", ()
   assert.equal(load(3).attempt?.hint, "idea");
   for (const turn of [-1, 0, 2, 3.5, p.moves.length + 1])
     assert.equal(load(turn).attempt?.turn, undefined);
+});
+
+test("all 32 placement paths recalculate immediately and settle after exactly five results", () => {
+  for (let path = 0; path < 32; path++) {
+    let player = initial;
+    for (let index = 0; index < 5; index++) {
+      const puzzle = match(player);
+      const previous = player.rating;
+      const solved = Boolean(path & (1 << index));
+      if (!solved) {
+        player = assist(player, puzzle);
+        assert.ok(player.rating < previous - 7);
+        assert.equal(player.rating, previous + player.penalty);
+        assert.equal(placementEnd(player), 0);
+        const reload = loadProfile(JSON.stringify(player));
+        assert.equal(assist(reload, puzzle, true).rating, player.rating);
+      }
+      const completed = finish(player, puzzle);
+      if (solved) assert.ok(completed.rating > previous + 7);
+      else assert.equal(completed.rating, player.rating);
+      assert.equal(
+        completed.history.at(-1)!.delta,
+        completed.rating - previous,
+      );
+      assert.equal(placementEnd(completed), index === 4 ? 5 : 0);
+      player = loadProfile(JSON.stringify(completed));
+    }
+    const after = assist(player, match(player));
+    assert.ok(after.penalty >= -7 && after.penalty <= -2);
+  }
+});
+
+test("the fifth puzzle recalculates Elo for a mistake immediately and only once", () => {
+  let s = initial;
+  for (let i = 0; i < 4; i++) s = finish(s, match(s));
+  const puzzle = match(s);
+  const failed = assist(s, puzzle);
+  assert.ok(s.rating - failed.rating > 100);
+  assert.equal(placementEnd(failed), 0);
+  const resumed = loadProfile(JSON.stringify(failed));
+  const result = finish(assist(resumed, puzzle, true), puzzle);
+  assert.equal(result.rating, failed.rating);
+  assert.equal(placementEnd(result), 5);
+  assert.equal(result.history.at(-1)!.delta, failed.rating - s.rating);
+  const next = assist(result, match(result));
+  assert.ok(next.penalty >= -7 && next.penalty <= -2);
+});
+
+test("migrate unfinished estimates and preserve completed variable placements", () => {
+  const pending = assist(initial, p);
+  const migrated = loadProfile(
+    JSON.stringify({
+      ...pending,
+      estimate: 693,
+      rating: 995,
+      penalty: -5,
+      deviation: 314,
+    }),
+  );
+  assert.equal(migrated.rating, 693);
+  assert.equal(migrated.penalty, -307);
+  assert.deepEqual(loadProfile(JSON.stringify(migrated)), migrated);
+  const win = finish(initial, p);
+  const older = {
+    ...win,
+    history: Array(6).fill({ ...win.history[0], delta: 4 }),
+    placementEnd: 0,
+    rating: 1024,
+    estimate: 1800,
+  };
+  const placed = loadProfile(JSON.stringify(older));
+  assert.equal(placementEnd(placed), 6);
+  assert.equal(
+    placed.rating,
+    1000 + placed.history.reduce((n, r) => n + r.delta, 0),
+  );
+  assert.deepEqual(loadProfile(JSON.stringify(placed)), placed);
+  const existing = loadProfile(
+    JSON.stringify({
+      ...older,
+      placementEnd: 6,
+      estimate: undefined,
+      rating: 2120,
+    }),
+  );
+  assert.equal(existing.rating, 2120);
+  assert.equal(placementEnd(existing), 6);
+});
+
+test("early completed placements keep their original graph anchor", () => {
+  const history = Array(4).fill(finish(initial, p).history[0]);
+  const placed = { ...initial, rating: 1789, placementEnd: 4, history };
+  assert.deepEqual(
+    loadProfile(JSON.stringify({ ...placed, deviation: 145 })),
+    placed,
+  );
+  assert.ok(finish(placed, match(placed)).rating <= 1796);
 });

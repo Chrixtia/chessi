@@ -1,3 +1,4 @@
+import { defaultMotion, motionQuery } from "../lib/motion";
 import { useEffect, useState } from "react";
 import { newYearDays, newYearStart } from "../lib/season";
 import { Firework } from "./NewYear";
@@ -8,8 +9,32 @@ import "./loading.css";
 const loadMs = 800;
 const firstPaint = `{
   const splash = document.currentScript.parentElement;
-  performance.mark("chessi-launch");
-  setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
+  let motion = "${defaultMotion}";
+  try {
+    const saved = JSON.parse(localStorage.getItem("chessi.v1.settings"))?.motion;
+    if (saved === "reduced" || (saved === "system" && window.matchMedia?.("${motionQuery}")?.matches)) {
+      motion = "reduced";
+    }
+  } catch {}
+  document.documentElement.dataset.motion = motion;
+  splash.dataset.loading = "true";
+  setTimeout(() => {
+    let timeout;
+    function finish() {
+      clearTimeout(timeout);
+      splash.removeEventListener("animationend", onEnd);
+      delete splash.dataset.loading;
+      splash.dispatchEvent(new Event("chessi-ready"));
+    }
+    function onEnd(event) {
+      if (event.target === splash && event.animationName === "launch-fade") finish();
+    }
+    splash.dataset.revealing = "true";
+    if (motion === "reduced") return finish();
+    splash.addEventListener("animationend", onEnd);
+    // Keep play available if the browser suppresses CSS animations.
+    timeout = setTimeout(finish, 1800);
+  }, ${loadMs});
   const today = new Date();
   if (today.getMonth() === 11 && today.getDate() >= ${newYearStart}) {
     splash.dataset.year = today.getFullYear() + 1;
@@ -22,17 +47,13 @@ export function useLoadingScreen(restored: boolean) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!restored) return;
-    // The exported splash starts the animation independently of hydration.
-    // Enable play once both the entrance and settings restoration are done.
-    const start =
-      performance.getEntriesByName("chessi-launch")[0]?.startTime ?? 0;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const end = start + loadMs + (reduced ? 0 : 760);
-    const timer = window.setTimeout(
-      () => setLoading(false),
-      Math.max(0, end - performance.now()),
-    );
-    return () => clearTimeout(timer);
+    // Give the pieces their full entrance even if the first timer ran late.
+    // On a slow download the exported splash may already be finished.
+    const splash = document.querySelector(".launch[data-loading]");
+    const finish = () => setLoading(false);
+    if (!splash) return finish();
+    splash.addEventListener("chessi-ready", finish);
+    return () => splash.removeEventListener("chessi-ready", finish);
   }, [restored]);
   return loading;
 }

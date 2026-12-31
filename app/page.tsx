@@ -1,14 +1,15 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
+import { defaultMotion, reducedMotion, watchMotion } from "../lib/motion";
+import { useOfflineStatus } from "../lib/offline";
 import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import {
   Settings,
   ArrowRightLeft,
+  ArrowUpRight,
   Lightbulb,
   SkipForward,
-  Puzzle,
-  Timer as ClockIcon,
   Play,
   RotateCcw,
   X,
@@ -16,21 +17,24 @@ import {
   ChevronRight,
   Trophy,
   Gem,
-  Pause,
+  Swords,
+  Timer as TimerIcon,
 } from "lucide-react";
 import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
+import { MapLink } from "../components/MapLink";
+import { WorldBanner } from "../components/WorldBanner";
 import { Board } from "../components/Board";
 import { StreakFlame } from "../components/Streak";
 import Piece from "../components/Piece";
 import { EloChange, RatingProgress } from "../components/ScoreChange";
-import { MapLink } from "../components/MapLink";
 import { Journey } from "../components/Journey";
 import { lapXP, maxLevel, progress, worlds } from "../lib/trail";
 import { Stats, Level } from "../components/Profile";
 import { Dialog } from "../components/Dialog";
 import {
   initial,
+  placementEnd,
   placementSize,
   retry,
   loadProfile,
@@ -45,6 +49,7 @@ import {
   type Profile,
 } from "../lib/game";
 import { sound, soundForControl, setSoundEnabled } from "../lib/sound";
+import { loadPack } from "../lib/catalog";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
 import { Shop } from "../components/Shop";
@@ -69,13 +74,18 @@ function Timer({ profile }: { profile: Profile }) {
   const seconds = Math.floor(elapsedMs(profile, now) / 1000);
   return (
     <time aria-label="Solving time">
-      <ClockIcon size={16} />
+      <TimerIcon size={16} aria-hidden />
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
     </time>
   );
 }
 
-const defaults = { sound: true, coords: true, theme: "Forest" };
+const defaults = {
+  motion: defaultMotion,
+  sound: true,
+  coords: true,
+  theme: "Forest",
+};
 type Modal = "" | "Shop" | "Stats" | "Settings";
 type Phase =
   | "start"
@@ -102,26 +112,45 @@ function showMove(move: string) {
   );
 }
 
-// The first hint only names the tactic.
-function clue(game: Chess, move: string) {
-  const g = new Chess(game.fen());
-  const m = g.move(move);
-  if (m.san.endsWith("#")) return "Look for a check that leaves no escape.";
-  if (m.san.endsWith("+")) return "Look for a forcing check.";
-  if (m.promotion) return "Consider promoting a pawn.";
-  if (m.captured) return "Look for a valuable capture.";
-  return "Look for a quiet move that creates a threat.";
-}
 const key = "chessi.v1";
+function animateScreen() {
+  const screen = document.querySelector("main");
+  if (!screen || reducedMotion()) return;
+  gsap.fromTo(
+    screen,
+    { opacity: 0, scale: screen.classList.contains("mapPage") ? 1.12 : 0.86 },
+    {
+      opacity: 1,
+      scale: 1,
+      duration: 0.38,
+      ease: "power2.out",
+      clearProps: "opacity,transform",
+      overwrite: "auto",
+    },
+  );
+}
+
 function transition(change: () => void) {
-  if (
-    !document.startViewTransition ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    change();
-    return;
+  if (reducedMotion()) return change();
+  // A blocked snapshot can throw immediately or reject ready before the
+  // browser invokes its update callback. Apply the change exactly once.
+  let committed = false;
+  function commit() {
+    if (committed) return;
+    committed = true;
+    flushSync(change);
   }
-  document.startViewTransition(() => flushSync(change));
+  function fallback() {
+    commit();
+    animateScreen();
+  }
+  if (!document.startViewTransition) return fallback();
+  try {
+    document.startViewTransition(commit).ready.catch(fallback);
+  } catch (error) {
+    if (committed) throw error;
+    fallback();
+  }
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
@@ -139,20 +168,21 @@ export default function Home() {
   const [practiceEnd, setPracticeEnd] = useState(false);
   const [invert, flip] = useState(false);
 
+  const [packError, setPackError] = useState(false);
   const [storageError, warn] = useState(false);
 
   const [ready, setReady] = useState(false);
   const loading = useLoadingScreen(ready);
+  const offline = useOfflineStatus(loading);
   const panel = useRef<HTMLDivElement>(null);
   const start = phase === "start";
-  const dealing = start || phase === "deal";
   const setup = phase === "deal" || phase === "setup" || phase === "opening";
   const game = useMemo(() => {
-    if (dealing) return homePosition;
+    if (start) return homePosition;
     const g = position(p, index);
     if (wrong) g.move(wrong);
     return g;
-  }, [index, p, wrong, dealing]);
+  }, [index, p, wrong, start]);
   const black = p.fen.split(" ")[1] === "w";
   const ended = phase === "ended",
     analyzing = phase === "thinking";
@@ -163,28 +193,58 @@ export default function Home() {
   const result = profile.history.at(-1);
   const practice = profile.attempt?.practice || practiceEnd;
   const played = profile.history.length;
-  const placing = played < placementSize;
+  const anchor = placementEnd(profile);
+  const placing = !anchor;
   const failed =
     profile.assisted ||
     ((finishing || ended) && !practice && result?.outcome === "failed");
   const missed = phase === "mistake" || phase === "thinking";
   useEffect(() => {
-    try {
-      const s = loadProfile(localStorage.getItem(key));
-      setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
-      setPuzzle(match(s));
-      const options = JSON.parse(
-        localStorage.getItem(key + ".settings") || "{}",
-      );
-      setPrefs({ ...defaults, ...options });
-      setSoundEnabled(options?.sound ?? defaults.sound);
-    } catch {
-      setSoundEnabled(defaults.sound);
-      warn(true);
+    // A busy renderer can miss a whole 210 ms slide between frames. Limit
+    // how far the animation clock advances without changing normal playback.
+    gsap.ticker.lagSmoothing(100, 100);
+    let cancelled = false;
+    async function restore() {
+      try {
+        const raw = localStorage.getItem(key);
+        // Saved rated attempts may reference the expansion. Never overwrite
+        // them with a fresh profile if the download fails.
+        const saved = raw && JSON.parse(raw);
+        if (Array.isArray(saved?.history) && placementEnd(saved)) {
+          try {
+            await loadPack();
+          } catch {
+            if (!cancelled) setPackError(true);
+            return;
+          }
+        }
+        if (cancelled) return;
+        const s = loadProfile(raw);
+        setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
+        setPuzzle(match(s));
+        const options = JSON.parse(
+          localStorage.getItem(key + ".settings") || "{}",
+        );
+        setPrefs({ ...defaults, ...options });
+        setSoundEnabled(options?.sound ?? defaults.sound);
+      } catch {
+        setSoundEnabled(defaults.sound);
+        warn(true);
+      }
+      setReady(true);
     }
-    setReady(true);
-    return () => setSoundEnabled(false);
+    void restore();
+    return () => {
+      cancelled = true;
+      setSoundEnabled(false);
+    };
   }, []);
+  useEffect(() => {
+    if (ready && played > 0) void loadPack().catch(() => setPackError(true));
+  }, [ready, played]);
+  useEffect(() => {
+    if (ready) return watchMotion(prefs.motion);
+  }, [ready, prefs.motion]);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -195,10 +255,7 @@ export default function Home() {
     }
   }, [profile, prefs, ready]);
   useEffect(() => {
-    if (
-      panel.current &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (panel.current && !reducedMotion()) {
       const motion = gsap.fromTo(
         panel.current,
         { y: 5, opacity: 0.7 },
@@ -220,12 +277,15 @@ export default function Home() {
     if (innerWidth <= 800)
       window.scrollTo({
         top: 0,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
+        behavior: reducedMotion() ? "instant" : "smooth",
       });
     setPracticeEnd(false);
     setProfile(player);
+    // Returning from results mounts the final position and orientation first.
+    if (destination === "deal") {
+      setPhase("deal");
+      return;
+    }
     setPuzzle(match(player));
     const resume = destination === "setup" && player.attempt;
     setIndex(resume ? (resume.turn ?? 1) : 0);
@@ -234,15 +294,17 @@ export default function Home() {
     flip(!!resume && !!resume.flipped);
   }
   function goHome(event: React.MouseEvent<HTMLButtonElement>) {
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      event.currentTarget.animate(
-        [
-          { transform: "scale(1)" },
-          { transform: "translateY(-4px) rotate(-5deg) scale(1.08)" },
-          { transform: "scale(1)" },
-        ],
-        { duration: 360, easing: "ease-out" },
-      );
+    if (!reducedMotion()) {
+      gsap.to(event.currentTarget, {
+        y: -4,
+        rotation: -5,
+        scale: 1.08,
+        duration: 0.18,
+        repeat: 1,
+        yoyo: true,
+        clearProps: "transform",
+        overwrite: "auto",
+      });
     }
     if (start || finishing) return;
     // A delayed engine verdict or reply must not reclaim a paused game.
@@ -307,7 +369,13 @@ export default function Home() {
   }
   function landed() {
     if (finishing) sound(failed ? "pass" : "solve");
-    if (phase === "deal") setPhase("setup");
+    if (phase === "deal") {
+      setPuzzle(match(profile));
+      setIndex(0);
+      setWrong("");
+      flip(false);
+      setPhase("setup");
+    }
     if (phase === "setup") {
       setIndex(1);
       setPhase("opening");
@@ -324,9 +392,11 @@ export default function Home() {
     if (phase !== "play" && phase !== "mistake") return;
     const updated = passPuzzle(profile, p, Date.now());
     if (updated === profile) return;
-    setPracticeEnd(!!practice);
-    setProfile(updated);
-    setPhase("ended");
+    transition(() => {
+      setPracticeEnd(!!practice);
+      setProfile(updated);
+      setPhase("ended");
+    });
   }
   // Preview the exact state the button will apply. Only the first hint costs Elo.
   const hinted = phase === "play" ? assist(profile, p, true) : undefined;
@@ -336,6 +406,8 @@ export default function Home() {
     if (!hinted) return "Wait for your turn.";
     if (practice) return "Unrated practice.";
     if (failed) return "No further rating loss.";
+    if (placing)
+      return `Counts as a loss. Your estimate will drop by ${Math.abs(hinted.penalty)} Elo.`;
     return hinted.penalty
       ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
       : "Fails the puzzle. Elo stays at the minimum.";
@@ -343,14 +415,18 @@ export default function Home() {
   function giveHint(event: React.MouseEvent<HTMLButtonElement>) {
     if (!hinted) return;
     setProfile(hinted);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      event.currentTarget.parentElement?.animate(
-        [
-          { transform: "scale(.96)", background: "#ff655f", color: "#381416" },
-          { transform: "scale(1.025)", background: "#ff9787", offset: 0.42 },
-          { transform: "scale(1)" },
-        ],
-        { duration: 480, easing: "ease-out" },
+    if (!reducedMotion()) {
+      gsap.fromTo(
+        event.currentTarget,
+        { scale: 0.96, backgroundColor: "#ff655f", color: "#381416" },
+        {
+          keyframes: [
+            { scale: 1.025, backgroundColor: "#ff9787", duration: 0.2 },
+            { scale: 1, duration: 0.28 },
+          ],
+          clearProps: "transform,backgroundColor,color",
+          overwrite: true,
+        },
       );
     }
   }
@@ -378,16 +454,15 @@ export default function Home() {
       ];
     if (phase === "resuming") return ["Resuming…", "Restoring your position."];
     if (start) {
-      const left = placementSize - played;
-      const prompt =
-        left === 1
-          ? "Play one more puzzle"
-          : `Play ${left} ${played ? "more " : ""}puzzles`;
       return [
-        "Puzzle training",
+        year
+          ? "Happy New Year!"
+          : placing
+            ? "Placement puzzle"
+            : "Puzzle training",
         placing
-          ? prompt + " to get your Elo."
-          : "Find the best moves to improve your Elo.",
+          ? `Puzzle ${played + 1} of ${placementSize} to estimate your Elo.`
+          : "Find the best moves to earn gems and XP.",
       ];
     }
     if (setup) return ["Setting up…", "Watch the opening move."];
@@ -401,14 +476,19 @@ export default function Home() {
     if (replying) return ["Good move!", "Watch for the reply."];
     const title = turn + " to move";
     if (hint === "move") return ["Best move", showMove(p.moves[index])];
-    if (hint === "idea") return ["Hint", clue(game, p.moves[index])];
+    if (hint === "idea")
+      return [
+        "Hint",
+        "Move the highlighted piece on " + p.moves[index].slice(0, 2) + ".",
+      ];
     return [
       title,
       index > 1 ? "Keep going. Find the next move." : "Find the best move.",
     ];
   }
+  const moves = useMemo(() => game.history().slice(-4), [game]);
   const [title, subtitle] = feedbackText();
-  const stepHint = hint === "move" ? p.moves[index].slice(0, 4) : "";
+  const stepHint = hint ? p.moves[index].slice(0, hint === "move" ? 4 : 2) : "";
   const resultTitle = practice
     ? "Practice complete"
     : failed
@@ -418,7 +498,13 @@ export default function Home() {
         : unlocked
           ? worlds[location.world][0] + " unlocked!"
           : "Puzzle solved!";
-  const moves = useMemo(() => game.history().slice(-4), [game]);
+  if (packError && !ready)
+    return (
+      <main role="alert">
+        Unable to load your puzzle pack. Your progress is saved.{" "}
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    );
   const app = (
     <main
       inert={loading}
@@ -450,6 +536,7 @@ export default function Home() {
             !practice &&
             result && (
               <RatingProgress
+                anchor={anchor}
                 played={played}
                 rating={profile.rating}
                 delta={result.delta}
@@ -506,43 +593,50 @@ export default function Home() {
             </button>
           </header>
           <section className="player">
-            <div className="scoreButton">
-              <span title="Puzzle Elo" id="score-rating">
+            <WorldBanner
+              world={location.world}
+              stage={location.stage}
+              pawn={pawn}
+            />
+            <button
+              data-sound="open"
+              className="scoreButton"
+              aria-label="Statistics"
+              onClick={() => show("Stats")}
+            >
+              <span title="Puzzle Elo">
                 <Trophy color="#ffcd54" fill="#e5a52d" />
                 <span>
                   {placing
-                    ? played + "/" + placementSize
+                    ? "≈" + profile.rating
                     : profile.rating.toLocaleString("en-US")}
-                  <small>{placing ? "Placement" : "Elo"}</small>
+                  <small>
+                    {placing
+                      ? `Placement ${played + 1}/${placementSize}`
+                      : "Elo"}
+                  </small>
                 </span>
               </span>
-              <span title="Gems" id="score-gems">
+              <span title="Gems">
                 <Gem color="#81daff" fill="#358ad7" />
                 <span>
                   {profile.points.toLocaleString("en-US")}
                   <small>Gems</small>
                 </span>
               </span>
-              <span title="Streak" id="score-streak">
+              <span title="Streak">
                 <StreakFlame count={profile.streak} />
                 <span>
                   {profile.streak}
                   <small>Streak</small>
                 </span>
               </span>
-              <button
-                data-sound="open"
-                className="rowAction"
-                aria-label="Statistics"
-                aria-describedby="score-rating score-gems score-streak"
-                onClick={() => show("Stats")}
-              >
-                <ChevronRight size={19} />
-              </button>
-            </div>
+              <ChevronRight size={19} />
+            </button>
             <Level s={profile} />
           </section>
           <Board
+            holding={phase === "deal"}
             launching={loading}
             resuming={phase === "resuming"}
             theme={prefs.theme}
@@ -550,7 +644,7 @@ export default function Home() {
             finishing={finishing}
             landed={landed}
             game={game}
-            flip={!dealing && black !== invert}
+            flip={!start && black !== invert}
             disabled={!ready || phase !== "play"}
             hint={stepHint}
             bad={missed ? wrong.slice(2, 4) : ""}
@@ -569,7 +663,7 @@ export default function Home() {
                         Failed <EloChange delta={profile.penalty} />
                       </>
                     ) : (
-                      "Puzzle · " + p.rating.toLocaleString("en-US") + " Elo"
+                      "#" + p.id + " · " + p.rating + " Elo"
                     )}
                   </span>
                   {!start && <Timer profile={profile} />}
@@ -578,6 +672,7 @@ export default function Home() {
 
               <div
                 className="feedback"
+                data-home={start}
                 ref={panel}
                 data-hint={hint}
                 aria-live="polite"
@@ -590,13 +685,9 @@ export default function Home() {
                   aria-hidden="true"
                 >
                   {start ? (
-                    profile.attempt ? (
-                      <Pause />
-                    ) : (
-                      <Puzzle />
-                    )
+                    <Swords />
                   ) : analyzing ? (
-                    <LoaderCircle className="motion-safe:animate-spin" />
+                    <LoaderCircle className="animate-spin" />
                   ) : missed ? (
                     <X />
                   ) : hint ? (
@@ -612,10 +703,19 @@ export default function Home() {
                 <div>
                   <h2>{title}</h2>
                   <p>{subtitle}</p>
+                  {start && prefs.motion === "system" && (
+                    <button
+                      className="enableMotion"
+                      data-sound="toggle"
+                      onClick={() => setPrefs({ ...prefs, motion: "full" })}
+                    >
+                      <Play size={15} fill="currentColor" /> Enable animations
+                    </button>
+                  )}
                 </div>
               </div>
             </section>
-            <div className="controls" data-home={start || undefined}>
+            <div className="controls">
               {start ? (
                 <button
                   className="primary"
@@ -623,7 +723,7 @@ export default function Home() {
                   data-sound="start"
                   onClick={() => resetBoard(profile, "setup")}
                 >
-                  <Play fill="currentColor" aria-hidden="true" />{" "}
+                  <Play fill="currentColor" />{" "}
                   {profile.attempt ? "Continue" : "Start"}
                 </button>
               ) : missed ? (
@@ -640,26 +740,27 @@ export default function Home() {
                   Retry
                 </button>
               ) : (
-                <div className="primary hintAction">
-                  <button
-                    disabled={!ready || busy || hint === "move"}
-                    data-sound={profile.attempt?.hints ? "reveal" : "hint"}
-                    onClick={giveHint}
-                    aria-describedby="hint-effect"
-                  >
-                    <Lightbulb aria-hidden="true" /> Hint
-                  </button>
+                <button
+                  className="primary"
+                  disabled={!ready || busy || hint === "move"}
+                  data-sound={profile.attempt?.hints ? "reveal" : "hint"}
+                  onClick={giveHint}
+                  aria-label="Hint"
+                  aria-describedby="hint-effect"
+                >
+                  <Lightbulb aria-hidden="true" />
+                  Hint
                   {firstHint && (
-                    <span className="hintCost" aria-hidden="true">
+                    <span className="hintCost">
                       {hinted.penalty
                         ? "−" + Math.abs(hinted.penalty) + " Elo"
                         : "Fails puzzle"}
                     </span>
                   )}
-                  <span hidden id="hint-effect">
+                  <span className="sr-only" id="hint-effect">
                     {hintDescription()}
                   </span>
-                </div>
+                </button>
               )}
               {!start && canPass(profile, p) && (
                 <button
@@ -709,6 +810,11 @@ export default function Home() {
                 </ol>
               </div>
             )}
+            {packError && (
+              <p role="alert">
+                Using starter puzzles. Reload to retry the full pack.
+              </p>
+            )}
             {storageError && (
               <p role="alert">Storage unavailable. Results may be temporary.</p>
             )}
@@ -735,6 +841,20 @@ export default function Home() {
                 <Settings />
                 Settings
               </h2>
+              <label>
+                Animations
+                <select
+                  value={prefs.motion}
+                  onChange={(event) => {
+                    sound("toggle");
+                    setPrefs({ ...prefs, motion: event.target.value });
+                  }}
+                >
+                  <option value="system">Use device setting</option>
+                  <option value="full">Full</option>
+                  <option value="reduced">Reduced</option>
+                </select>
+              </label>
               <label>
                 Board color
                 <select
@@ -774,13 +894,46 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress and purchases save on this device. Five rated puzzles
-                estimate your puzzle Elo. A mistake, hint or pass fails the
-                puzzle, resets your streak and costs 2–7 Elo once, down to 100.
-                The second hint shows the move and unlocks Pass. Clean solves
-                earn 3–5 gems and XP. Retry from the result screen to practice
-                without changing your scores.
+                Your first {placementSize} rated puzzles set your Elo. A mistake
+                or hint updates the estimate immediately. After placement, a win
+                or loss changes Elo by 2–7, down to 100.
               </p>
+              <p className="muted">
+                The first hint highlights the piece. The second shows its move
+                and unlocks Pass. Each puzzle counts once. Retry is unrated.
+                Progress and purchases stay on this device.
+              </p>
+              <p className="muted">{offline}</p>
+              <section aria-labelledby="creator">
+                <h3 id="creator">Connect with Chrixtia</h3>
+                <div className="socials">
+                  {[
+                    [
+                      "Instagram",
+                      "@chrixtia_",
+                      "https://www.instagram.com/chrixtia_/",
+                    ],
+                    ["GitHub", "@chrixtia", "https://github.com/chrixtia"],
+                    ["X", "@Chrixtia_", "https://x.com/Chrixtia_"],
+                    [
+                      "Facebook",
+                      "chrixtian.v",
+                      "https://www.facebook.com/chrixtian.v/",
+                    ],
+                  ].map(([name, handle, url]) => (
+                    <a
+                      key={name}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <b>{name}</b>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <span>{handle}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
                   Lichess puzzles · CC0

@@ -1,110 +1,166 @@
-# Chessi
+<h1 align="center">
+  <a href="https://chessi-web.vercel.app/"><img src="./assets/chessi-banner.webp" alt="Play Chessi" width="100%" /></a>
+</h1>
 
-An account-free chess tactics app. The web manifest supports standalone launch from a compatible home screen. All positions, fonts, board art and Stockfish run from the static site. No backend, login, remote analysis or cloud database.
+<p align="center">
+  <strong>Find the tactic. Climb the map.</strong><br />
+  Train with 101,000 unique puzzles. Five set your starting Elo. Stockfish explains mistakes in your browser.
+</p>
 
-## Run and verify
+<p align="center">
+  <a href="#quick-start"><strong>Quick&nbsp;start</strong></a> ·
+  <a href="#showcase">Showcase</a> ·
+  <a href="#puzzle-elo">Puzzle&nbsp;Elo</a> ·
+  <a href="#offline-play">Offline&nbsp;play</a> ·
+  <a href="#local-development">Development</a> ·
+  <a href="#artwork">Artwork</a> ·
+  <a href="#credits">Credits</a>
+</p>
 
-Use Node 24 and npm. Run these commands at the repository root.
+## Quick start
 
-```sh
-npm ci
-npm run dev
-```
+[**Play Chessi**](https://chessi-web.vercel.app/) and choose **Start**. Watch the opening move, then tap or drag a piece to play the best continuation. Chessi plays the replies. An alternative immediate checkmate wins too.
 
-For a production check, stop the development server and run:
+1. **Play five rated puzzles.** The next position follows your estimated strength. A clean solve earns gems and XP.
+2. **Explore a mistake.** Stockfish checks your move locally at depth 12. Try the position again or use **Hint** to highlight the piece to move. A second hint shows the current move and unlocks **Pass**.
+3. **Choose what comes next.** **Retry** replays the line for practice. **Next puzzle** starts another rated position. Tap the knight to pause and **Continue** to pick up where you left off.
 
-```sh
-npx playwright install chromium
-npm run verify
-```
+No account required. Your browser saves your progress, purchases and settings on this device.
 
-With an installed browser use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` instead. Set `SNAPSHOTS=./test-results/screens` for browser captures in separate desktop (1440 × 900) and mobile (390 × 844) folders. Verification checks types, replays all puzzle lines, tests scoring, builds the static export and exercises it in Chromium on port 3000. Use `npm start` after building to serve `out/`.
+Use the arrow keys to move between squares, Enter or Space to select, and Escape to cancel. The arrow keys follow the board when flipped. Recent moves appear below the controls when space permits.
 
-For a repeatable map scroll benchmark, serve the production build, then run `node scripts/bench-map.mjs 3000` with the same Chromium configuration. Compare frame times on an otherwise idle machine.
+## Showcase
 
-## UI development
+<p align="center">
+  <img src="./assets/placement.jpg" alt="White to move in the first placement puzzle, with the queen selected" width="31%" />
+  <img src="./assets/journey.jpg" alt="The green pawn on stage 16 of the Pinecrest map" width="31%" />
+  <img src="./assets/statistics.jpg" alt="Statistics with an interactive puzzle Elo graph" width="31%" />
+</p>
 
-The project includes three [UI Skills](https://github.com/ibelick/skills) under `.agents/skills`. Use `improve-ui` for read-only design reviews, `baseline-ui` for visual polish and `fixing-accessibility` for keyboard and screen reader support. The source revision is pinned in `skills-lock.json`. The skills are development resources and carry their own [MIT license](.agents/skills/LICENSE).
+| Explore | What to try |
+| --- | --- |
+| **Board** | Right-drag to draw an orange arrow or right-click a square to mark it. Hold Shift, Ctrl or Alt for green, red or blue. Repeat to remove a mark or left-click to clear. |
+| **Maps** | Follow your pawn through 15 worlds, each with 20 stages. Swipe down or scroll up to look ahead. The **End of map** flag marks the finish at Crown Citadel. Use the crosshair to return to your pawn. |
+| **Shop** | Spend gems on eight map pawns or matching Alpine, Jade and Regal chess sets. Rotate a 3D preview before buying. All eleven board colors are free. |
+| **Statistics** | Inspect the last 30 completed ratings with a pointer or the arrow keys. Expand a recent result to review time, mistakes, rewards and engine feedback. |
+| **Settings** | Animations default to **Full**. Choose **Reduced** for less motion or **Use device setting** to follow your system preference. You can also change the board color, coordinates and sound. The New Year theme runs from December 30 through January 7 in local time. |
 
-## Vercel
+## Puzzle Elo
 
-Import this GitHub repository as a Next.js project with the repository root as the project directory. Keep the default npm installation and Next.js output detection. The build runs `npm run build`. Next exports static files to `out/`. No environment variables, functions, storage integrations or cross-origin isolation headers are required. Leave lifecycle scripts enabled. The postinstall script copies the single-threaded Stockfish worker, WebAssembly and license into the static assets.
+Chessi starts near **1,000**. The **≈** marks a provisional estimate. Each of the first five rated puzzles contributes once, with its difficulty taken into account. A clean solve raises the estimate. The first wrong move or hint lowers it immediately, even while Stockfish is still analyzing.
 
-## How play works
+For example, on a 989-rated opening puzzle, a clean solve moves the estimate to **1,378**. A first-move mistake moves it to **693**. The next draw targets that new estimate. Further mistakes, hints and a pass on the same puzzle cost nothing extra.
 
-Choose **Start** and watch the opening move. Click or drag to play the best continuation. Chessi plays the opponent’s replies. An immediate alternative checkmate also wins.
+The fifth completed result sets your starting puzzle Elo and the first point on your graph. From puzzle six onward, each result changes your Elo by **2–7** with a floor of 100. Existing players keep their completed placement and graph. Puzzle Elo measures performance in Chessi and has no direct conversion to a FIDE rating.
 
-- Each clean solve celebrates the streak. The flame changes from red to orange at 3, yellow at 5, white at 10 and blue at 20. Reduced motion keeps the color and count without the celebration or looping flame.
-- The first wrong move or hint fails the puzzle immediately, resets the streak and charges one rating loss. You can keep practicing the line. Stockfish compares the move at depth 12 and gives feedback. A near miss, interrupted analysis or another mistake cannot change the result.
-- The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero gems, XP and solves.
-- Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play. The house button at the top left returns to the start screen with your result saved. The next puzzle clock starts only when you play.
-- The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Tap the horse or **Chessi** to pause the clock and return home. **Continue** restores the next playable position, board orientation, hints, penalty and practice status, even after a reload. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
+<details>
+<summary><strong>How matching and rating work</strong></summary>
 
-### Board arrows and seasonal effects
+[The rating model](./lib/game.ts) evaluates candidate ratings `R` from 100 to 3,000 in steps of 25. It starts with a normal prior centered at 1,000 with a standard deviation of 550. For a puzzle rated `P`, the expected score is `E = 1 / (1 + 10^((P − R) / 400))`.
 
-Right-drag on the board to draw an orange arrow. Shift, Ctrl and Alt select green, red and blue. Right-click to mark a square. Repeat a mark to remove it or left-click to clear. Knight moves bend along the longer leg first. The second hint uses the same geometry, and a failed move has a red arrow.
+During placement, each clean solve multiplies the candidate weight by `E`. A loss multiplies it by `1 − E`. The rounded weighted mean becomes the new estimate. A saved seed keeps the draw stable across reloads. The draw allows a gap up to 25 Elo wider than the closest unseen match.
 
-The loading bar fills for 0.8 seconds while settings and artwork load. As the splash fades, the home controls appear in sequence while the pieces land. Opening Statistics counts up the scores, fills the level meter and draws the Elo graph. Reduced motion skips these transitions. A checkerboard remains playable even if the board artwork fails to load. Stockfish loads separately when analysis is needed.
-
-New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
-
-### Board and piece sets
-
-In **Shop → Chess sets**, use the 3D button to inspect a set before buying. Drag the board or move the rotation slider. Alpine (30 gems) pairs faceted ice with silver trim, Jade (75 gems) has lotus carvings and veined stone, and Regal (160 gems) uses rosewood, brass and garnets. Each set includes a matching frame and pieces. Owners of earlier piece sets get the matching board automatically. Equipping a set selects its suggested palette. Change it under **Colors** or **Settings → Board color** without spending gems or swapping pieces.
-
-Three.js loads on demand for the collectible boards. The camera looks down during play and the renderer draws only when needed. A Blender image keeps the board playable if WebGL or the model is unavailable.
-
-### Sound effects
-
-**Settings → Sound effects** controls all sounds. The browser generates short effects locally for menus, purchases, selections, moves, captures, replies, promotions, hints, mistakes, retries, passes, solves and map navigation. Piece landings, king falls, annotations, local analysis, XP fills, hops, fireworks and map unlocks have their own cues. Continuous decorative loops are silent. Crossing a stage while scrolling plays a quiet tick, capped at one every 90 ms. Muting also stops active sounds and persists across reloads. Gameplay works without Web Audio.
-
-### Five-puzzle placement and rating
-
-The first five rated results estimate local puzzle Elo. The first puzzle is a 989-rated mate in two. During placement, an unbroken winning streak targets puzzles 350 points above the provisional rating to test stronger players sooner. After a loss or after placement the target is the current estimate. Pick the closest unseen puzzle, cycling through all 1,000 before repeating. Existing history counts toward the five results.
-
-[Lichess treats a puzzle attempt as a rated game](https://database.lichess.org/#puzzles). Chessi adapts [Mark Glickman's original Glicko update, step 2](https://www.glicko.net/glicko/glicko.pdf) to the offline pack for placement. Each placement attempt is one period. The pack supplies fixed puzzle ratings without uncertainty, so opponent deviation is zero. With player rating `R`, puzzle rating `P`, player deviation `RD` and clean solve score `S` (1 for clean, 0 for failure), use
-
-```text
-q = ln(10) / 400
-E = 1 / (1 + 10^((P − R) / 400))
-V = 1 / (1 / RD² + q² × E × (1 − E))
-change = q × V × (S − E)
-next RD = max(75, sqrt(V))
-```
-
-Chessi starts at 1,000 with RD 350. The provisional Glicko estimate guides matchmaking during the five puzzles. After the fifth result it sets the initial rating. Five results give a rough local estimate and can underestimate strong players. This score has no conversion to a FIDE rating.
-
-Each rated puzzle, including placement, records a change of **2–7 Elo**. The same formula uses the losing side's pre-puzzle win probability for both outcomes. During placement it uses the provisional estimate. After placement it uses the displayed rating.
+After placement, Chessi picks the closest unseen puzzle and cycles through all 101,000 before repeating. At equal ratings, each side stands to gain or lose five points.
 
 ```text
 win   = +(2 + round(5 × (1 − E)))
 loss  = −(2 + round(5 × E))
 ```
 
-An even match is worth 5 Elo in either direction. Overcoming a harder puzzle earns more, while failing it costs less. The 100 Elo floor can reduce a loss. A first hint or mistake charges the loss once. Further hints, passing and continuing the same failed puzzle never charge again. Older results keep their recorded values.
+A pending loss enters the graph when the puzzle ends. Practice, elapsed time and Stockfish evaluations never change Elo.
 
-### Rewards and progression
+</details>
 
-- Only clean solves earn **3–5 gems** and XP. Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to a base of 4 gems plus 0.1 per previous consecutive clean solve (up to 1 bonus gem), round to whole gems and limit the result to 3–5. Apply the same multiplier to 25 XP and round separately. All eleven board colors are free in the style shop and Settings. Gems buy three matching board and piece sets and eight map pawns. Purchases equip immediately and remain available on this device. Merida and Pine remain free. The saved `points` balance carries over unchanged.
-- Only the player's turns count toward a 15-second target per move. Menus count during a turn. Automatic replies and analysis pause the clock. Speed is 1 through the target, then `sqrt(target / elapsed seconds)` with a floor of 0.6. Time affects rewards only.
-- Each of the 15 worlds has 20 squares. Squares cost 25 XP in Pinecrest, increasing by 5 XP per world to 95 XP in Crown Citadel. Partial progress carries over. Every four squares grant one level. At level 76 (18,000 XP) the scenery repeats and accumulated rewards continue.
-- Statistics show the clean solve rate across all rated attempts, best streak, Stockfish checks, moves within 150 centipawns of the line and recent results. Older assisted and skipped entries remain readable. The Elo graph plots up to 30 completed ratings starting at placement puzzle five. Drag across it or use the arrow keys to inspect each rating. A pending penalty enters the graph only after the puzzle ends.
+<details>
+<summary><strong>Gems, XP and streaks</strong></summary>
 
-## Data and artwork
+A clean solve earns 3–5 gems and XP. A mistake or hint resets the streak and forfeits rewards for that puzzle. Practice leaves the streak, rewards and rated history untouched.
 
-[Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), obtained via the [Ink Knight offline data mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles). The public archive is preferable to daily puzzle endpoints for offline use, redistribution rights and stable IDs, ratings and solutions. The full archive is unnecessary for this initial static pack. To regenerate, download the five .lua data files at that revision into one directory, then run `node scripts/import.mjs /path/to/directory`. The importer parses data without executing Lua, samples 200 puzzles per difficulty and checks all moves with chess.js. IDs link to https://lichess.org/training/ followed by the puzzle ID.
+- The target is 15 seconds per solver move. Replies and analysis pause the clock. Beyond the target the speed factor falls to `sqrt(target / elapsed)`, with a minimum of 0.6.
+- Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to 25 XP and to 4 gems plus 0.1 per consecutive prior solve, up to 1 bonus gem. Round both awards to whole numbers and limit gems to 3–5.
+- Each stage costs 25 XP in Pinecrest, rising by 5 XP per world to 95 in Crown Citadel. Every four stages grant a level. At 18,000 XP the level caps at 76 and the route repeats.
 
-The full-screen map opens after a solve, a pass or from the start screen. Swipe down or roll the mouse wheel up to advance. Swipe up or wheel down to return. The header arrows switch worlds and the crosshair finds your pawn. A single globe projection moves the checkerboard, scenery, stage buttons and pawn together. Neighboring biomes share the same globe. The sky blends as the border rolls through the path. When XP unlocks another world, the pawn jumps from its previous stage to the new one before the unlock message appears. Reduced motion shows the destination immediately. The globe reuses a single camera tween, groups checkerboard drawing by row and lowers the rendering resolution during movement. It restores the display resolution up to 900 pixels after 130 ms of inactivity.
+</details>
 
-Moves animate on the board. On checkmate the losing king tips over before the transition to the map. Other solves highlight the final square. Reduced motion skips these effects. The map transition uses the View Transition API when available.
+## Offline play
 
-The map models and the five collectible pawns are built in Blender. Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild the editable scene and WebP assets. Each world atlas stores the sky above three scenery sprites. The canvas draws those sprites at their projected positions. The intermediate PNGs and Blender scenes stay outside version control. No AI-generated imagery is used.
+Open the production site over HTTPS or localhost. Wait for **Settings → Ready for offline play** before disconnecting. The service worker caches the complete game, including the puzzles, fonts, maps, collectible sets and Stockfish WebAssembly. Close older tabs to activate an update. External links need a connection.
 
-## Modules and licensing
+The profile and preferences live in local storage under `chessi.v1` and `chessi.v1.settings`. **Clearing site data removes progress and the offline copy.** There is no cloud database or account recovery.
 
-- Run `blender -b --python-exit-code 1 -P art/boards.py` to rebuild the eleven classic board colors and shop previews. Set `BOARD=walnut` to render one finish or `SAVE=1` to keep editable Blender scenes. The camera spans 8.64 units, with a 0.32-unit frame on each side of the playable grid.
-- Use `SET=alpine SAVE=1 blender -b --python-exit-code 1 -P art/collections3d.py` for a collectible board, its GLB mesh, neutral texture and shop thumbnail. Substitute `jade` or `regal` for the other finishes. The 9-unit model has a half-unit frame around the playing area.
-- Run `blender -b --python-exit-code 1 -P art/pieces.py` to rebuild all 36 flat Alpine, Jade and Regal pieces. Blender renders layered planar shapes with solid colors and an orthographic camera. Use `art/studio.py` for the app icons and firework mask. The board, promotion picker and turn indicator default to [Merida](https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida) by Armando Hernandez Marroquin. The SVGs with black ink are in `public/merida/` under [GPLv2 or later](public/merida/COPYING.txt). See [source and attribution](public/merida/NOTICE.txt).
+## Local development
 
-- `lib/game.ts` handles matching, scoring and chess positions. `lib/engine.ts` owns the isolated UCI worker. `components/` contains the board, profile, map and dialog. `app/page.tsx` orchestrates the session.
-- The repository license covers original code. Third-party assets retain their licenses. [Stockfish.js 18 lite single-threaded](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) by Nathan Rugg and contributors is distributed unmodified from stockfish 18.0.8 under GPLv3. [Corresponding source and build instructions](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) and the license are linked from Settings. Fonts Nunito and DM Sans are distributed under the SIL Open Font License.
+Use Node.js 24 and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Stop the development server before running the production checks.
+
+```sh
+npx playwright install chromium
+npm run verify
+```
+
+Verification checks TypeScript, replays the starter lines, checks the expanded pack for duplicate IDs and starting boards, tests scoring, builds the static export and runs Playwright on desktop and mobile. Use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` with an installed browser. Set `SNAPSHOTS=./test-results/screens` to capture the tested flows.
+
+| Area | Entry point |
+| --- | --- |
+| Session and board | [Next.js app](./app/page.tsx) · [Board](./components/Board.tsx) · [Stockfish worker](./lib/engine.ts) |
+| Ratings and progression | [Game](./lib/game.ts) · [Chart](./components/RatingChart.tsx) · [Trail](./lib/trail.ts) |
+| Journey and shop | [Globe](./components/Globe.tsx) · [Catalog](./lib/shop.ts) · [Three.js renderer](./lib/render-board.ts) |
+| Offline bundle | [Postbuild](./scripts/offline.mjs) · [Service worker](./scripts/service-worker.js) |
+
+<details>
+<summary><strong>Production, Vercel and map performance</strong></summary>
+
+Use `npm run build` followed by `npm start` to serve the static export in `out/`. The offline worker runs in production only. To measure map scrolling, run `node scripts/bench-map.mjs 3000` against the local production server on an idle machine.
+
+For Vercel, import the repository root as a Next.js project. Keep the default npm installation, lifecycle scripts and output detection. [Vercel configuration](./vercel.json) sets the build command and cache headers. Postinstall copies the single-threaded Stockfish worker, WebAssembly and license. Postbuild versions the offline cache by content. No environment variables or backend services are needed.
+
+</details>
+
+### Puzzle pack
+
+The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 puzzles. To rebuild the 1,000 placement puzzles, download the five Lua files from the [pinned Ink Knight mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles), then run `node scripts/import.mjs /path/to/directory`. The [importer](./scripts/import.mjs) reads the files as text, selects 200 puzzles per difficulty and validates every move with chess.js.
+
+For the other 100,000 puzzles, download `opening.csv`, `middlegame.csv` and `endgame.csv` from the [pinned Lichess CSV mirror](https://github.com/kelvindo/lichess_puzzles/tree/fe007dc16c8127b6ef46b13c535fea1ad2baaea9/puzzles). Run `node scripts/expand.mjs /path/to/csv-directory` after rebuilding the starter set. The importer alternates between the files, replays every accepted line and rejects duplicate IDs, starting boards and boards after the opening move across both sets.
+
+The first puzzle uses the bundled starter set. Chessi streams the compressed expansion after the first result and indexes it by rating in short batches. It splits the move list only when a puzzle is selected. The offline cache includes both sets. Returning players with rated history load the index before restoring play so saved positions remain available.
+
+## Artwork
+
+<details>
+<summary><strong>Rebuild the Blender assets</strong></summary>
+
+Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild the game artwork. For a smaller change, run an individual script with `blender -b --python-exit-code 1 -P art/boards.py`, replacing the script as needed.
+
+| Script | Output |
+| --- | --- |
+| [Boards](./art/boards.py) | Eleven board colors and previews. Use `BOARD=walnut` for one finish. |
+| [Collectible sets](./art/collections3d.py) | GLB mesh, board texture and thumbnail. Set `SET=alpine`, `SET=jade` or `SET=regal`. |
+| [Pieces](./art/pieces.py) | 36 flat chess pieces for the three collectible sets. |
+| [Worlds](./art/worlds.py) · [Landmarks](./art/landmarks.py) · [Pawns](./art/pawn.py) | World atlases, scenery and player tokens. |
+
+</details>
+
+## Credits
+
+- [Stockfish.js 18 lite](https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918) by Nathan Rugg and contributors ships unmodified from `stockfish@18.0.8` under GPLv3. Settings links to its license and corresponding source.
+- [Merida](./public/merida/NOTICE.txt) by Armando Hernandez Marroquin, with the dark outlines changed to black, uses [GPLv2 or later](./public/merida/COPYING.txt). Nunito and DM Sans use the [SIL Open Font License](./public/fonts-license.txt).
+- The [UI Skills](https://github.com/ibelick/skills) use the [MIT license](./.agents/skills/LICENSE). Anthropic’s [Frontend Design](./.agents/skills/frontend-design/SKILL.md) uses [Apache 2.0](./.agents/skills/frontend-design/LICENSE.txt). [Pinned revisions](./skills-lock.json) cover all four skills.
+
+---
+
+<p align="center">
+  <a href="https://github.com/chrixtia">Chrixtia</a> ·
+  <a href="https://www.instagram.com/chrixtia_/">Instagram</a> ·
+  <a href="https://x.com/Chrixtia_">X</a> ·
+  <a href="https://www.facebook.com/chrixtian.v/">Facebook</a> ·
+  <a href="https://discord.com/users/1443584667235389623">Discord</a> ·
+  <a href="mailto:christian.pangan.viente@gmail.com">Email</a> ·
+  <a href="./LICENSE">MIT license</a> ·
+  <a href="#quick-start">Back to quick start ↑</a>
+</p>

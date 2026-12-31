@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import {
   useLayoutEffect,
   useRef,
@@ -41,7 +42,6 @@ import { Globe, tile, worldAt, scenery } from "./Globe";
 const stride = 110;
 const end = stages * worlds.length - 1;
 const scrollPosition = (step: number) => (end - step) * stride;
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const skyEffects = (
   <>
@@ -118,7 +118,7 @@ export function Journey({
     };
   }, [current]);
   useLayoutEffect(() => {
-    if (!hopping || reduced()) return;
+    if (!hopping || reducedMotion()) return;
     const motion = { t: 0 };
     setJump(0);
     const tween = gsap.to(motion, {
@@ -153,7 +153,7 @@ export function Journey({
     }
     select(undefined);
     if (step !== current && jump < 1) flight.current?.progress(1);
-    if (reduced() || step === position.current.step) {
+    if (reducedMotion() || step === position.current.step) {
       roll.current?.tween.pause();
       position.current.step = step;
       setCamera(step);
@@ -169,13 +169,19 @@ export function Journey({
       position.current.step = step;
       setCamera(step);
       select(undefined);
-      if (!reduced())
-        el.querySelector(".landscape")?.animate(
-          [
-            { opacity: 0.3, transform: "translateY(-5%)" },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: 380, easing: "ease-out" },
+      const landscape = el.querySelector(".landscape");
+      if (landscape && !reducedMotion())
+        gsap.fromTo(
+          landscape,
+          { opacity: 0.3, yPercent: -5 },
+          {
+            opacity: 1,
+            yPercent: 0,
+            duration: 0.38,
+            ease: "power2.out",
+            clearProps: "opacity,transform",
+            overwrite: "auto",
+          },
         );
     }
     previousStep.current = step;
@@ -236,7 +242,7 @@ export function Journey({
               {celebrate && <Fireworks map />}
               {Array.from({ length: 6 }, (_, n) => {
                 const step = first + n;
-                if (step > view + 3.75) return null;
+                if (step > view + 3.75 || step > lapStart + end) return null;
                 const i = step % stages;
                 const { x, y, scale } = tile(step, view);
                 const gate = i === 0 && worldAt(step) !== world;
@@ -288,6 +294,14 @@ export function Journey({
                   </button>
                 );
               })}
+              {view >= lapStart + end - 2 && (
+                <div
+                  className="finishSign"
+                  style={{ top: tile(lapStart + end + 1, view).y + "%" }}
+                >
+                  <Flag aria-hidden="true" /> End of map
+                </div>
+              )}
               {jump < 1 && (
                 <div
                   className="landingShadow"

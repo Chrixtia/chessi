@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
@@ -47,7 +48,7 @@ export function StreakCelebration({ count }: { count: number }) {
   useLayoutEffect(() => {
     const root = overlay.current!;
     const target = badge.current!.querySelector("span")!;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion()) {
       setCelebrating(false);
       return;
     }

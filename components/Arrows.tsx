@@ -87,7 +87,7 @@ export function Arrows({
 }) {
   const arrows = [...marks];
   if (error) arrows.push({ ...error, color: "#e43620" });
-  else if (hint)
+  else if (hint.length === 4)
     arrows.push({
       from: hint.slice(0, 2) as Square,
       to: hint.slice(2) as Square,

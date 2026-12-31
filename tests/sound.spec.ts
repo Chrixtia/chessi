@@ -1,9 +1,12 @@
+import { seededProfile, seedMotion } from "./fixture";
 import { test, expect } from "@playwright/test";
+
+test.use({ storageState: seededProfile });
 
 test("sound follows actions, respects mute across reloads and resumes on demand", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seedMotion(page, "reduced");
   // Count sources on the real Web Audio graph, including keyboard actions.
   await page.addInitScript(() => {
     const ramp = AudioParam.prototype.linearRampToValueAtTime;
@@ -32,7 +35,7 @@ test("sound follows actions, respects mute across reloads and resumes on demand"
   await page.goto("/");
   expect(await count()).toBe(0);
   await audible(() => button("Settings").click());
-  await expect(page.locator("html")).toHaveAttribute("data-peak", "0.12");
+  await expect(page.locator("html")).toHaveAttribute("data-peak", "0.24");
   await audible(() => page.getByLabel("Board color").selectOption("Ocean"));
   await audible(() => page.getByLabel("Coordinates").uncheck());
   await page.getByLabel("Sound effects").uncheck();

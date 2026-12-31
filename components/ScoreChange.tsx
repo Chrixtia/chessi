@@ -29,27 +29,24 @@ export function Rewards({ points, xp }: Pick<Result, "points" | "xp">) {
 }
 
 export function RatingProgress({
+  anchor,
   played,
   rating,
   delta,
 }: {
+  anchor: number;
   played: number;
   rating: number;
   delta: number;
 }) {
   const current = rating.toLocaleString("en-US");
-  if (played < placementSize)
+  if (!anchor)
     return (
       <>
-        Placement {played} of {placementSize}
-        <span className="placementSteps" aria-hidden="true">
-          {Array.from({ length: placementSize }, (_, step) => (
-            <i key={step} data-complete={step < played} />
-          ))}
-        </span>
+        Placement {played}/{placementSize} · ≈{current} Elo
       </>
     );
-  if (played === placementSize) return <>Estimated puzzle Elo · {current}</>;
+  if (played === anchor) return <>Estimated puzzle Elo · {current}</>;
   return (
     <span>
       Puzzle Elo ·{" "}

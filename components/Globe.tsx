@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef } from "react";
-import { stages, worlds } from "../lib/trail";
+import { stages, worlds, worldAtlas } from "../lib/trail";
 
 // Orthographic projection in percentages of the landscape. Each point
 // rotates around the horizontal axis at a radius set by its distance from it.
@@ -28,9 +28,30 @@ export function scenery(view: number) {
   return { world, next, blend };
 }
 
+// Each row references the five-column Blender sheet in art/landmarks.py.
+// The first four are landmarks, the rest smaller details along the path.
+const landmarks = [
+  [0, 3, 10, 11, 15, 12, 19, 18],
+  [6, 10, 11, 8, 21, 12, 14, 9],
+  [1, 7, 10, 0, 20, 18, 24, 13],
+  [5, 2, 11, 3, 16, 13, 15, 18],
+  [6, 7, 10, 8, 24, 14, 17, 13],
+  [4, 11, 0, 23, 22, 15, 14, 12],
+  [3, 0, 11, 10, 18, 19, 9, 15],
+  [10, 2, 0, 11, 19, 17, 16, 13],
+  [7, 6, 8, 3, 18, 12, 14, 13],
+  [8, 6, 10, 7, 9, 21, 14, 12],
+  [2, 5, 3, 11, 17, 16, 13, 15],
+  [23, 4, 8, 6, 22, 24, 14, 16],
+  [6, 8, 11, 10, 21, 15, 12, 14],
+  [1, 10, 7, 2, 13, 24, 17, 9],
+  [8, 7, 5, 11, 14, 13, 15, 18],
+];
+
 function paint(
   ctx: CanvasRenderingContext2D,
   atlases: Map<number, HTMLImageElement>,
+  details: HTMLImageElement | null,
   view: number,
 ) {
   ctx.setTransform(ctx.canvas.width / 100, 0, 0, ctx.canvas.height / 100, 0, 0);
@@ -61,14 +82,19 @@ function paint(
   ctx.arc(50, centerY, radius, 0, 2 * Math.PI);
   ctx.clip();
   const first = Math.floor(view) - 3;
+  const lapLength = stages * worlds.length;
+  const lastStage = (Math.floor(view / lapLength) + 1) * lapLength - 1;
   const last = Math.floor(view) + 6;
   for (let row = first; row <= last; row++) {
     const bottom = angle(row - 0.5, view);
     if (bottom >= horizon) break;
-    const [, , , light, dark] = worlds[worldAt(row)];
+    const [, , , light, dark] = worlds[worldAt(Math.min(row, lastStage))];
     // Paint each incoming biome up to the rim. Its leading edge rolls
     // down the sphere with its first stage, in either scroll direction.
-    if (row === first || worldAt(row) !== worldAt(row - 1)) {
+    if (
+      row === first ||
+      (row <= lastStage && worldAt(row) !== worldAt(row - 1))
+    ) {
       ctx.beginPath();
       edge(-50, 50, bottom);
       ctx.lineTo(100, 0);
@@ -98,24 +124,34 @@ function paint(
   ctx.restore();
 
   // Draw back to front. Trees emerge over the rim and lean outwards.
-  for (let row = last; row >= first; row--) {
+  for (let row = Math.min(last, lastStage); row >= first; row--) {
     const biome = worldAt(row);
     const atlas = atlases.get(biome);
     if (!atlas?.naturalWidth) continue;
     const size = atlas.naturalWidth;
+    // Derive the layout from the stage so scrolling back restores every prop.
+    const stage = ((row % stages) + stages) % stages;
+    const group = stage + biome * 7;
+    const objects = landmarks[biome];
     for (const side of [-1, 1]) {
-      for (let lane = 0; lane < 3; lane++) {
+      const key = group + (side === 1 ? 3 : 0);
+      const village = [1, -1, -1, 1, -1][group % 5] === side;
+      for (const lane of [2, 1, 0]) {
+        if (lane === 2 && key % 3 === 0) continue;
+        if (lane === 0 && key % 7 === 2) continue;
         const seed = row * 13 + lane * 7 + side * 5 + biome;
-        const x = side * (27 + lane * 6 + 2.3 * Math.sin(seed));
-        const a = angle(row + 0.43 * Math.cos(seed), view);
+        const x = side * (27 + lane * 8 + 1.8 * Math.sin(seed));
+        const a = angle(row + 0.3 * Math.cos(seed), view);
         if (a > horizon + 0.18 || a < -0.5) continue;
         const near = Math.max(0, Math.cos(a));
         const y = surface(x, Math.min(horizon, a));
         const scale =
           (0.36 + near * 0.73) *
-          (lane === 0 ? 0.43 : 1) *
+          (lane === 0 ? 0.48 : lane === 2 ? 0.72 : 0.88) *
+          (1 + 0.12 * Math.sin(seed * 3)) *
           Math.min(1, (horizon + 0.18 - a) / 0.18);
-        const sprite = lane === 0 ? 2 : Math.abs(row + lane + side) % 2;
+        const landmark = lane === 1 && village && group % 5 !== 3;
+        const detail = lane === 0 && key % 3 !== 1;
         ctx.save();
         ctx.translate(50 + x, y);
         ctx.scale(side * scale, scale);
@@ -123,18 +159,37 @@ function paint(
         ctx.ellipse(0, 0, 6, near * 2.4, 0, 0, 2 * Math.PI);
         ctx.fillStyle = "#17243642";
         ctx.fill();
-        ctx.rotate(0.26);
-        ctx.drawImage(
-          atlas,
-          (sprite * size) / 3,
-          size / 2,
-          size / 3,
-          size / 2,
-          -100 / 6,
-          -34,
-          100 / 3,
-          50,
-        );
+        if (details?.naturalWidth && (landmark || detail)) {
+          const cell = details.naturalWidth / 5;
+          const id = objects[landmark ? group % 4 : 4 + (key % 4)];
+          ctx.rotate(0.09);
+          const width = landmark ? 21 : 19;
+          ctx.drawImage(
+            details,
+            (id % 5) * cell,
+            Math.floor(id / 5) * cell,
+            cell,
+            cell,
+            -width / 2,
+            -width * 0.855,
+            width,
+            width,
+          );
+        } else {
+          const sprite = lane === 0 ? 2 : (key + lane) % 2;
+          ctx.rotate(0.19 + Math.sin(seed) * 0.1);
+          ctx.drawImage(
+            atlas,
+            (sprite * size) / 3,
+            size / 2,
+            size / 3,
+            size / 2,
+            -100 / 6,
+            -34,
+            100 / 3,
+            50,
+          );
+        }
         ctx.restore();
       }
     }
@@ -143,6 +198,7 @@ function paint(
 
 export const Globe = memo(function Globe({ view }: { view: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const details = useRef<HTMLImageElement>(null);
   const atlases = useRef(new Map<number, HTMLImageElement>());
   const world = worldAt(Math.round(view));
   // Coalesce image loads. A fast pan uses a smaller buffer until it settles.
@@ -158,7 +214,7 @@ export const Globe = memo(function Globe({ view }: { view: number }) {
       sizes.current[settle.current === undefined ? "rest" : "moving"];
     if (el.width !== size) el.width = el.height = size;
     const ctx = el.getContext("2d");
-    if (ctx) paint(ctx, atlases.current, latest.current);
+    if (ctx) paint(ctx, atlases.current, details.current, latest.current);
   }
   function schedule() {
     cancelAnimationFrame(frame.current);
@@ -204,12 +260,19 @@ export const Globe = memo(function Globe({ view }: { view: number }) {
               else atlases.current.delete(index);
             }}
             alt=""
-            src={"/map/world-" + String(index + 1).padStart(2, "0") + ".webp"}
+            src={worldAtlas(index)}
             decoding="async"
             onLoad={schedule}
           />
         );
       })}
+      <img
+        hidden
+        ref={details}
+        alt=""
+        src="/map/world-landmarks.webp"
+        onLoad={schedule}
+      />
       <canvas aria-hidden ref={canvas} width={900} height={900} />
     </>
   );

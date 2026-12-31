@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
-import type { Profile } from "../lib/game";
-import { ratingHistory } from "../lib/ratings";
+import { ratingHistory, type Profile } from "../lib/game";
 import { sound } from "../lib/sound";
 
 export function RatingChart({ s }: { s: Profile }) {
@@ -29,7 +28,7 @@ export function RatingChart({ s }: { s: Profile }) {
       {last < 1 ? (
         <p className="muted">
           {last < 0
-            ? "Finish five placement puzzles to start your graph."
+            ? "Finish placement to start your graph."
             : "Starting Elo " +
               ratings[0] +
               ". Finish another puzzle to see the change."}
