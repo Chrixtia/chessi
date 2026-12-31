@@ -218,13 +218,17 @@ test("a miss fails once and the second hint reveals only the current move", asyn
   await button("Retry").click();
   await expect(square("e5")).toHaveAttribute("aria-label", "e5 white knight");
   await button("Hint").click();
-  await expect(page.locator(".hint")).toHaveCount(0);
+  await expect(page.locator(".hint")).toHaveCount(1);
+  await expect(square("f3")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toHaveCount(0);
+  await expect(page.locator(".feedback")).not.toContainText("f7");
   await snap("10-idea");
   await button("Hint").click();
   await expect(button("Hint")).toBeDisabled();
   await expect(square("f3")).toHaveClass(/hint/);
   await expect(page.locator(".hint")).toHaveCount(2);
   await expect(square("f7")).toHaveClass(/hint/);
+  await expect(page.locator(".moveArrow")).toBeVisible();
   await expect(page.locator(".feedback")).toContainText("Move f3 → f7");
   await expect(page.locator(".feedback")).not.toContainText("d7");
   await snap("11-piece-hint");
@@ -412,6 +416,12 @@ test("every biome has its own image and the selector wraps", async ({
         title.replaceAll(" ", "-"),
       650,
     );
+    if (i === worlds.length - 1) {
+      await map.evaluate((el) => (el.scrollTop = 0));
+      await expect(page.getByText("End of map", { exact: true })).toBeVisible();
+      await expect(page.getByTitle("Travel to Pinecrest")).toHaveCount(0);
+      await expect(button("Stage 20 locked")).toBeVisible();
+    }
     await button("Next map").click();
   }
   await expect(page.locator(".worldTitle")).toContainText(worlds[0][0]);

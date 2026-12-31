@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Find the tactic. Climb the map.</strong><br />
-  Five puzzles set your starting Elo. Stockfish explains mistakes in your browser.
+  Train with 101,000 unique puzzles. Five set your starting Elo. Stockfish explains mistakes in your browser.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 [**Play Chessi**](https://chessi-web.vercel.app/) and choose **Start**. Watch the opening move, then tap or drag a piece to play the best continuation. Chessi plays the replies. An alternative immediate checkmate wins too.
 
 1. **Play five rated puzzles.** The next position follows your estimated strength. A clean solve earns gems and XP.
-2. **Explore a mistake.** Stockfish checks your move locally at depth 12. Try the position again or use **Hint** for a tactical idea. A second hint shows the current move and unlocks **Pass**.
+2. **Explore a mistake.** Stockfish checks your move locally at depth 12. Try the position again or use **Hint** to highlight the piece to move. A second hint shows the current move and unlocks **Pass**.
 3. **Choose what comes next.** **Retry** replays the line for practice. **Next puzzle** starts another rated position. Tap the knight to pause and **Continue** to pick up where you left off.
 
 No account required. Your browser saves your progress, purchases and settings on this device.
@@ -38,7 +38,7 @@ No account required. Your browser saves your progress, purchases and settings on
 | Explore | What to try |
 | --- | --- |
 | **Board** | Right-drag to draw an orange arrow or right-click a square to mark it. Hold Shift, Ctrl or Alt for green, red or blue. Repeat to remove a mark or left-click to clear. |
-| **Maps** | Follow your pawn through 15 worlds, each with 20 stages. Swipe down or scroll up to look ahead. Use the crosshair to return to your pawn. |
+| **Maps** | Follow your pawn through 15 worlds, each with 20 stages. Swipe down or scroll up to look ahead. The **End of map** flag marks the finish at Crown Citadel. Use the crosshair to return to your pawn. |
 | **Shop** | Spend gems on eight map pawns or matching Alpine, Jade and Regal chess sets. Rotate a 3D preview before buying. All eleven board colors are free. |
 | **Statistics** | Inspect the last 30 completed ratings with a pointer or the arrow keys. Expand a recent result to review time, mistakes, rewards and engine feedback. |
 | **Settings** | Animations default to **Full**. Choose **Reduced** for less motion or **Use device setting** to follow your system preference. You can also change the board color, coordinates and sound. The New Year theme runs from December 30 through January 7 in local time. |
@@ -58,7 +58,7 @@ The fifth completed result sets your starting puzzle Elo and the first point on 
 
 During placement, each clean solve multiplies the candidate weight by `E`. A loss multiplies it by `1 − E`. The rounded weighted mean becomes the new estimate. A saved seed keeps the draw stable across reloads. The draw allows a gap up to 25 Elo wider than the closest unseen match.
 
-After placement, Chessi picks the closest unseen puzzle and cycles through all 1,000 before repeating. At equal ratings, each side stands to gain or lose five points.
+After placement, Chessi picks the closest unseen puzzle and cycles through all 101,000 before repeating. At equal ratings, each side stands to gain or lose five points.
 
 ```text
 win   = +(2 + round(5 × (1 − E)))
@@ -102,7 +102,7 @@ npx playwright install chromium
 npm run verify
 ```
 
-Verification checks TypeScript, replays all puzzle lines, tests scoring, builds the static export and runs Playwright on desktop and mobile. Use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` with an installed browser. Set `SNAPSHOTS=./test-results/screens` to capture the tested flows.
+Verification checks TypeScript, replays the starter lines, checks the expanded pack for duplicate IDs and starting boards, tests scoring, builds the static export and runs Playwright on desktop and mobile. Use `CHROMIUM_PATH=/usr/bin/chromium npm run verify` with an installed browser. Set `SNAPSHOTS=./test-results/screens` to capture the tested flows.
 
 | Area | Entry point |
 | --- | --- |
@@ -122,7 +122,11 @@ For Vercel, import the repository root as a Next.js project. Keep the default np
 
 ### Puzzle pack
 
-The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 puzzles. To rebuild the pack, download the five Lua files from the [pinned Ink Knight mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles), then run `node scripts/import.mjs /path/to/directory`. The [importer](./scripts/import.mjs) reads the files as text, selects 200 puzzles per difficulty and validates every move with chess.js.
+The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 puzzles. To rebuild the 1,000 placement puzzles, download the five Lua files from the [pinned Ink Knight mirror](https://github.com/beater-studios/ink_knight.koplugin/tree/817e8722e7401251907c0086efcdf68da1813831/ink_knight/data/puzzles), then run `node scripts/import.mjs /path/to/directory`. The [importer](./scripts/import.mjs) reads the files as text, selects 200 puzzles per difficulty and validates every move with chess.js.
+
+For the other 100,000 puzzles, download `opening.csv`, `middlegame.csv` and `endgame.csv` from the [pinned Lichess CSV mirror](https://github.com/kelvindo/lichess_puzzles/tree/fe007dc16c8127b6ef46b13c535fea1ad2baaea9/puzzles). Run `node scripts/expand.mjs /path/to/csv-directory` after rebuilding the starter set. The importer alternates between the files, replays every accepted line and rejects duplicate IDs, starting boards and boards after the opening move across both sets.
+
+The first puzzle uses the bundled starter set. Chessi streams the compressed expansion after the first result and indexes it by rating in short batches. It splits the move list only when a puzzle is selected. The offline cache includes both sets. Returning players with rated history load the index before restoring play so saved positions remain available.
 
 ## Artwork
 

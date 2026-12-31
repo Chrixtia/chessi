@@ -10,7 +10,7 @@ const files = (await readdir("out", { recursive: true }))
       file === "index.html" ||
       /(^|\/)(copying|notice|fonts-license)\.txt$/i.test(file) ||
       (file !== "sw.js" &&
-        /\.(js|css|wasm|woff2|svg|png|webp|glb|webmanifest)$/.test(file)),
+        /\.(js|css|gz|wasm|woff2|svg|png|webp|glb|webmanifest)$/.test(file)),
   )
   .sort();
 if (

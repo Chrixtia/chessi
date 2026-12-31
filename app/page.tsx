@@ -49,6 +49,7 @@ import {
   type Profile,
 } from "../lib/game";
 import { sound, soundForControl, setSoundEnabled } from "../lib/sound";
+import { loadPack } from "../lib/catalog";
 import { judge } from "../lib/engine";
 import { Chess } from "chess.js";
 import { Shop } from "../components/Shop";
@@ -111,16 +112,6 @@ function showMove(move: string) {
   );
 }
 
-// The first hint only names the tactic.
-function clue(game: Chess, move: string) {
-  const g = new Chess(game.fen());
-  const m = g.move(move);
-  if (m.san.endsWith("#")) return "Look for a check that leaves no escape.";
-  if (m.san.endsWith("+")) return "Look for a forcing check.";
-  if (m.promotion) return "Consider promoting a pawn.";
-  if (m.captured) return "Look for a valuable capture.";
-  return "Look for a quiet move that creates a threat.";
-}
 const key = "chessi.v1";
 function animateScreen() {
   const screen = document.querySelector("main");
@@ -177,6 +168,7 @@ export default function Home() {
   const [practiceEnd, setPracticeEnd] = useState(false);
   const [invert, flip] = useState(false);
 
+  const [packError, setPackError] = useState(false);
   const [storageError, warn] = useState(false);
 
   const [ready, setReady] = useState(false);
@@ -211,22 +203,44 @@ export default function Home() {
     // A busy renderer can miss a whole 210 ms slide between frames. Limit
     // how far the animation clock advances without changing normal playback.
     gsap.ticker.lagSmoothing(100, 100);
-    try {
-      const s = loadProfile(localStorage.getItem(key));
-      setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
-      setPuzzle(match(s));
-      const options = JSON.parse(
-        localStorage.getItem(key + ".settings") || "{}",
-      );
-      setPrefs({ ...defaults, ...options });
-      setSoundEnabled(options?.sound ?? defaults.sound);
-    } catch {
-      setSoundEnabled(defaults.sound);
-      warn(true);
+    let cancelled = false;
+    async function restore() {
+      try {
+        const raw = localStorage.getItem(key);
+        // Saved rated attempts may reference the expansion. Never overwrite
+        // them with a fresh profile if the download fails.
+        if (raw && JSON.parse(raw)?.history?.length >= placementSize) {
+          try {
+            await loadPack();
+          } catch {
+            if (!cancelled) setPackError(true);
+            return;
+          }
+        }
+        if (cancelled) return;
+        const s = loadProfile(raw);
+        setProfile(s.attempt ? clock(s, match(s), false, Date.now()) : s);
+        setPuzzle(match(s));
+        const options = JSON.parse(
+          localStorage.getItem(key + ".settings") || "{}",
+        );
+        setPrefs({ ...defaults, ...options });
+        setSoundEnabled(options?.sound ?? defaults.sound);
+      } catch {
+        setSoundEnabled(defaults.sound);
+        warn(true);
+      }
+      setReady(true);
     }
-    setReady(true);
-    return () => setSoundEnabled(false);
+    void restore();
+    return () => {
+      cancelled = true;
+      setSoundEnabled(false);
+    };
   }, []);
+  useEffect(() => {
+    if (ready && played > 0) void loadPack().catch(() => setPackError(true));
+  }, [ready, played]);
   useEffect(() => {
     if (ready) return watchMotion(prefs.motion);
   }, [ready, prefs.motion]);
@@ -461,14 +475,18 @@ export default function Home() {
     if (replying) return ["Good move!", "Watch for the reply."];
     const title = turn + " to move";
     if (hint === "move") return ["Best move", showMove(p.moves[index])];
-    if (hint === "idea") return ["Hint", clue(game, p.moves[index])];
+    if (hint === "idea")
+      return [
+        "Hint",
+        "Move the highlighted piece on " + p.moves[index].slice(0, 2) + ".",
+      ];
     return [
       title,
       index > 1 ? "Keep going. Find the next move." : "Find the best move.",
     ];
   }
   const [title, subtitle] = feedbackText();
-  const stepHint = hint === "move" ? p.moves[index].slice(0, 4) : "";
+  const stepHint = hint ? p.moves[index].slice(0, hint === "move" ? 4 : 2) : "";
   const resultTitle = practice
     ? "Practice complete"
     : failed
@@ -478,6 +496,13 @@ export default function Home() {
         : unlocked
           ? worlds[location.world][0] + " unlocked!"
           : "Puzzle solved!";
+  if (packError && !ready)
+    return (
+      <main role="alert">
+        Unable to load your puzzle pack. Your progress is saved.{" "}
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    );
   const app = (
     <main
       inert={loading}
@@ -778,6 +803,11 @@ export default function Home() {
                 </button>
               )}
             </div>
+            {packError && (
+              <p role="alert">
+                Using starter puzzles. Reload to retry the full pack.
+              </p>
+            )}
             {storageError && (
               <p role="alert">Storage unavailable. Results may be temporary.</p>
             )}
@@ -862,9 +892,9 @@ export default function Home() {
                 or loss changes Elo by 2–7, down to 100.
               </p>
               <p className="muted">
-                The second hint shows a move and unlocks Pass. Each puzzle
-                counts once. Retry is unrated. Progress and purchases stay on
-                this device.
+                The first hint highlights the piece. The second shows its move
+                and unlocks Pass. Each puzzle counts once. Retry is unrated.
+                Progress and purchases stay on this device.
               </p>
               <p className="muted">{offline}</p>
               <section aria-labelledby="creator">
