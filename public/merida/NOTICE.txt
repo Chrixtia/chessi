@@ -1,8 +1,8 @@
 Merida chess pieces by Armando Hernandez Marroquin
 GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
-These twelve editable SVGs are distributed unmodified. The license is
-included in COPYING.txt in this directory.
+Chessi changed the dark ink in these twelve SVGs from #1f1a17 to #000
+on 2026-12-31. The license is included in COPYING.txt in this directory.
 
 Source:
 https://github.com/lichess-org/lila/tree/afb84c4aa5a4133f671e19d6849b166e9284bd32/public/piece/merida

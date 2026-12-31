@@ -7,7 +7,8 @@ import {
   ArrowRightLeft,
   Lightbulb,
   SkipForward,
-  Map as MapIcon,
+  Puzzle,
+  Timer as ClockIcon,
   Play,
   RotateCcw,
   X,
@@ -15,7 +16,7 @@ import {
   ChevronRight,
   Trophy,
   Gem,
-  Star,
+  Pause,
 } from "lucide-react";
 import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
@@ -23,6 +24,7 @@ import { Board } from "../components/Board";
 import { StreakFlame } from "../components/Streak";
 import Piece from "../components/Piece";
 import { EloChange, RatingProgress } from "../components/ScoreChange";
+import { MapLink } from "../components/MapLink";
 import { Journey } from "../components/Journey";
 import { lapXP, maxLevel, progress, worlds } from "../lib/trail";
 import { Stats, Level } from "../components/Profile";
@@ -67,6 +69,7 @@ function Timer({ profile }: { profile: Profile }) {
   const seconds = Math.floor(elapsedMs(profile, now) / 1000);
   return (
     <time aria-label="Solving time">
+      <ClockIcon size={16} />
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
     </time>
   );
@@ -341,7 +344,7 @@ export default function Home() {
     if (!hinted) return;
     setProfile(hinted);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      event.currentTarget.animate(
+      event.currentTarget.parentElement?.animate(
         [
           { transform: "scale(.96)", background: "#ff655f", color: "#381416" },
           { transform: "scale(1.025)", background: "#ff9787", offset: 0.42 },
@@ -374,13 +377,19 @@ export default function Home() {
           : "Continue where you left off.",
       ];
     if (phase === "resuming") return ["Resuming…", "Restoring your position."];
-    if (start)
+    if (start) {
+      const left = placementSize - played;
+      const prompt =
+        left === 1
+          ? "Play one more puzzle"
+          : `Play ${left} ${played ? "more " : ""}puzzles`;
       return [
-        year ? "Happy New Year!" : "Ready to play?",
+        "Puzzle training",
         placing
-          ? "Play five puzzles to estimate your Elo."
-          : "Start a puzzle to test your tactics.",
+          ? prompt + " to get your Elo."
+          : "Find the best moves to improve your Elo.",
       ];
+    }
     if (setup) return ["Setting up…", "Watch the opening move."];
     if (finishing) {
       if (failed) return ["Puzzle failed", "You completed the line."];
@@ -409,6 +418,7 @@ export default function Home() {
         : unlocked
           ? worlds[location.world][0] + " unlocked!"
           : "Puzzle solved!";
+  const moves = useMemo(() => game.history().slice(-4), [game]);
   const app = (
     <main
       inert={loading}
@@ -495,6 +505,43 @@ export default function Home() {
               <Settings />
             </button>
           </header>
+          <section className="player">
+            <div className="scoreButton">
+              <span title="Puzzle Elo" id="score-rating">
+                <Trophy color="#ffcd54" fill="#e5a52d" />
+                <span>
+                  {placing
+                    ? played + "/" + placementSize
+                    : profile.rating.toLocaleString("en-US")}
+                  <small>{placing ? "Placement" : "Elo"}</small>
+                </span>
+              </span>
+              <span title="Gems" id="score-gems">
+                <Gem color="#81daff" fill="#358ad7" />
+                <span>
+                  {profile.points.toLocaleString("en-US")}
+                  <small>Gems</small>
+                </span>
+              </span>
+              <span title="Streak" id="score-streak">
+                <StreakFlame count={profile.streak} />
+                <span>
+                  {profile.streak}
+                  <small>Streak</small>
+                </span>
+              </span>
+              <button
+                data-sound="open"
+                className="rowAction"
+                aria-label="Statistics"
+                aria-describedby="score-rating score-gems score-streak"
+                onClick={() => show("Stats")}
+              >
+                <ChevronRight size={19} />
+              </button>
+            </div>
+            <Level s={profile} />
+          </section>
           <Board
             launching={loading}
             resuming={phase === "resuming"}
@@ -511,40 +558,6 @@ export default function Home() {
             play={play}
           />
           <aside>
-            <section className="player">
-              <button
-                data-sound="open"
-                className="scoreButton"
-                aria-label="Statistics"
-                onClick={() => show("Stats")}
-              >
-                <span title="Puzzle Elo">
-                  <Trophy color="#ffcd54" fill="#e5a52d" />
-                  <span>
-                    {placing
-                      ? played + "/" + placementSize
-                      : profile.rating.toLocaleString("en-US")}
-                    <small>{placing ? "Placement" : "Elo"}</small>
-                  </span>
-                </span>
-                <span title="Gems">
-                  <Gem color="#81daff" fill="#358ad7" />
-                  <span>
-                    {profile.points.toLocaleString("en-US")}
-                    <small>Gems</small>
-                  </span>
-                </span>
-                <span title="Streak">
-                  <StreakFlame count={profile.streak} />
-                  <span>
-                    {profile.streak}
-                    <small>Streak</small>
-                  </span>
-                </span>
-                <ChevronRight size={19} />
-              </button>
-              <Level s={profile} />
-            </section>
             <section className="console">
               {(!start || practice) && (
                 <div className="training">
@@ -556,7 +569,7 @@ export default function Home() {
                         Failed <EloChange delta={profile.penalty} />
                       </>
                     ) : (
-                      "#" + p.id + " · " + p.rating + " Elo"
+                      "Puzzle · " + p.rating.toLocaleString("en-US") + " Elo"
                     )}
                   </span>
                   {!start && <Timer profile={profile} />}
@@ -577,7 +590,11 @@ export default function Home() {
                   aria-hidden="true"
                 >
                   {start ? (
-                    <Star fill="#ffcd54" color="#ffcd54" />
+                    profile.attempt ? (
+                      <Pause />
+                    ) : (
+                      <Puzzle />
+                    )
                   ) : analyzing ? (
                     <LoaderCircle className="motion-safe:animate-spin" />
                   ) : missed ? (
@@ -598,7 +615,7 @@ export default function Home() {
                 </div>
               </div>
             </section>
-            <div className="controls">
+            <div className="controls" data-home={start || undefined}>
               {start ? (
                 <button
                   className="primary"
@@ -606,7 +623,7 @@ export default function Home() {
                   data-sound="start"
                   onClick={() => resetBoard(profile, "setup")}
                 >
-                  <Play fill="currentColor" />{" "}
+                  <Play fill="currentColor" aria-hidden="true" />{" "}
                   {profile.attempt ? "Continue" : "Start"}
                 </button>
               ) : missed ? (
@@ -623,27 +640,26 @@ export default function Home() {
                   Retry
                 </button>
               ) : (
-                <button
-                  className="primary"
-                  disabled={!ready || busy || hint === "move"}
-                  data-sound={profile.attempt?.hints ? "reveal" : "hint"}
-                  onClick={giveHint}
-                  aria-label="Hint"
-                  aria-describedby="hint-effect"
-                >
-                  <Lightbulb aria-hidden="true" />
-                  Hint
+                <div className="primary hintAction">
+                  <button
+                    disabled={!ready || busy || hint === "move"}
+                    data-sound={profile.attempt?.hints ? "reveal" : "hint"}
+                    onClick={giveHint}
+                    aria-describedby="hint-effect"
+                  >
+                    <Lightbulb aria-hidden="true" /> Hint
+                  </button>
                   {firstHint && (
-                    <span className="hintCost">
+                    <span className="hintCost" aria-hidden="true">
                       {hinted.penalty
                         ? "−" + Math.abs(hinted.penalty) + " Elo"
                         : "Fails puzzle"}
                     </span>
                   )}
-                  <span className="sr-only" id="hint-effect">
+                  <span hidden id="hint-effect">
                     {hintDescription()}
                   </span>
-                </button>
+                </div>
               )}
               {!start && canPass(profile, p) && (
                 <button
@@ -657,16 +673,11 @@ export default function Home() {
                 </button>
               )}
               {start ? (
-                <button
-                  className="tool"
-                  data-sound="travel"
-                  aria-label="Explore maps"
-                  title="Explore maps"
-                  onClick={() => transition(() => setPhase("map"))}
-                >
-                  <MapIcon />
-                  <span>Map</span>
-                </button>
+                <MapLink
+                  world={location.world}
+                  stage={location.stage}
+                  open={() => transition(() => setPhase("map"))}
+                />
               ) : (
                 <button
                   className="tool"
@@ -688,6 +699,16 @@ export default function Home() {
                 </button>
               )}
             </div>
+            {!start && moves.length > 0 && (
+              <div className="recentMoves">
+                <span>Last {moves.length === 1 ? "move" : "moves"}</span>
+                <ol>
+                  {moves.map((move, i) => (
+                    <li key={i}>{move}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
             {storageError && (
               <p role="alert">Storage unavailable. Results may be temporary.</p>
             )}

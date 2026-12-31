@@ -225,6 +225,9 @@ export function Shop({
                       <button
                         key={name}
                         className="shopItem"
+                        aria-description={
+                          isSet(name) ? pieceSets[name].material : undefined
+                        }
                         aria-pressed={active}
                         disabled={active || (!owned && s.points < cost)}
                         aria-label={
@@ -239,13 +242,6 @@ export function Shop({
                       >
                         <Preview base={base} name={name} />
                         <b>{name}</b>
-                        {base === "Merida" && (
-                          <small>
-                            {isSet(name)
-                              ? pieceSets[name].material
-                              : "Classic board · free"}
-                          </small>
-                        )}
                         <span>
                           {active ? (
                             <>

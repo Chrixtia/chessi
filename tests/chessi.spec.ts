@@ -269,6 +269,9 @@ test("settings, board themes and responsive layout", async ({ page }) => {
     [320, 568],
     [390, 844],
     [768, 1024],
+    [820, 1180],
+    [568, 320],
+    [800, 600],
     [815, 800],
     [844, 390],
     [915, 800],
@@ -287,9 +290,9 @@ test("settings, board themes and responsive layout", async ({ page }) => {
     expect(header.y + header.height).toBeLessThan(player.y);
     expect(feedback.y + feedback.height).toBeLessThan(controls.y);
     expect(controls.y + controls.height).toBeLessThanOrEqual(height);
-    if (width > 800) {
+    if (width > height || width > 960) {
       expect(player.x).toBeGreaterThan(board.x + board.width);
-      expect(player.y).toBeCloseTo(board.y, 0);
+      expect(height < 650 ? header.y : player.y).toBeCloseTo(board.y, 0);
       expect(feedback.y).toBeGreaterThan(player.y + player.height);
     } else {
       expect(player.y + player.height).toBeLessThan(board.y);
@@ -991,4 +994,83 @@ test("pausing a hinted puzzle retains the hint, pass and single loss", async ({
   await button("Pass").click();
   await expect(page.locator(".mapCard .eloChange")).toHaveText("−5 Elo");
   await expect(page.locator(".streakBadge")).toHaveCount(0);
+});
+
+test("keyboard play uses one board tab stop and follows the displayed orientation", async ({
+  page,
+}) => {
+  const { start, square, button } = ui(page);
+  await start();
+  await button("Statistics").focus();
+  await page.keyboard.press("Tab");
+  await expect(square("a8")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(square("a8")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button("Hint")).toBeFocused();
+  await button("Flip board").click();
+  await square("f3").press("Enter");
+  await expect(square("f3")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(square("f3")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Space");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+  await expect(square("f7")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(square("d8")).toHaveAttribute("aria-label", "d8 black king");
+  await expect(square("f7")).toBeEnabled();
+  await expect(square("f7")).toBeFocused();
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
+  await expect(square("d7")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button("Next puzzle")).toBeEnabled();
+});
+
+test("home shows the saved map and keeps actions in reach across screen sizes", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (s) => localStorage.setItem("chessi.v1", JSON.stringify(s)),
+    { ...initial, xp: 2483 },
+  );
+  const { button } = ui(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const map = button("Explore maps");
+  await expect(page.locator(".mapLink")).toContainText("Cherry Grove");
+  await expect(map).toHaveAccessibleDescription(
+    "Cherry Grove, map 4, stage 18 of 20",
+  );
+  for (const [width, height] of [
+    [320, 568],
+    [360, 710],
+    [390, 844],
+    [412, 732],
+    [768, 1024],
+    [820, 1180],
+    [568, 320],
+    [800, 600],
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(map).toBeInViewport({ ratio: 1 });
+    for (const target of [
+      button("Start"),
+      map,
+      button("Statistics"),
+      button("Shop"),
+      button("Settings"),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await map.click();
+  await expect(page.locator(".worldTitle")).toContainText("Cherry Grove");
 });

@@ -178,6 +178,14 @@ function Playfield({
   play,
 }: Props) {
   const annotations = useAnnotations();
+  const [cursor, setCursor] = useState<Square>();
+  // Native disabled buttons lose keyboard focus during automatic replies.
+  const keyboardMove = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (disabled) return;
+    if (document.activeElement === document.body) keyboardMove.current?.focus();
+    keyboardMove.current = null;
+  }, [disabled]);
   const [selected, select] = useState<Square>();
   const [promo, promote] = useState("");
   const drag = useRef<{
@@ -331,6 +339,35 @@ function Playfield({
   const targets = selected
     ? game.moves({ square: selected, verbose: true })
     : [];
+  // Use the displayed order so the arrow keys also work on a flipped board.
+  function navigate(event: React.KeyboardEvent, index: number) {
+    let next = index;
+    switch (event.key) {
+      case "ArrowRight":
+        if (index % 8 < 7) next++;
+        break;
+      case "ArrowLeft":
+        if (index % 8 > 0) next--;
+        break;
+      case "ArrowUp":
+        next -= 8;
+        break;
+      case "ArrowDown":
+        next += 8;
+        break;
+      case "Escape":
+        select(undefined);
+        annotations.clear();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (squares[next] && next !== index)
+      board.current
+        ?.querySelector<HTMLButtonElement>(`[data-square="${squares[next]}"]`)
+        ?.focus();
+  }
   function askPromotion(uci: string) {
     sound("promote");
     promote(uci);
@@ -355,7 +392,9 @@ function Playfield({
       {...annotations.events}
       ref={board}
       className="playfield"
+      role="group"
       aria-label="Chessboard"
+      aria-description="Use arrow keys to move, Enter or Space to select, and Escape to cancel."
     >
       {squares.map((s, i) => {
         const piece = game.get(s);
@@ -365,6 +404,8 @@ function Playfield({
           <button
             key={s}
             data-square={s}
+            data-rank={coords && i % 8 === 0 ? s[1] : undefined}
+            data-file={coords && i >= 56 ? s[0] : undefined}
             style={{ "--file": i % 8 } as React.CSSProperties}
             aria-label={
               s +
@@ -375,6 +416,10 @@ function Playfield({
                 : "")
             }
             disabled={disabled}
+            aria-pressed={s === selected}
+            tabIndex={s === (cursor ?? squares[0]) ? 0 : -1}
+            onFocus={() => setCursor(s)}
+            onKeyDown={(event) => navigate(event, i)}
             className={[
               "square",
               (i + Math.floor(i / 8)) % 2 ? "dark" : "light",
@@ -384,7 +429,10 @@ function Playfield({
               bad === s ? "wrong" : "",
             ].join(" ")}
             onClick={(e) => {
-              if (e.detail === 0) choose(s);
+              if (e.detail === 0) {
+                if (target) keyboardMove.current = e.currentTarget;
+                choose(s);
+              }
             }}
             onPointerDown={(e) => {
               if (disabled || promo || e.button !== 0) return;
@@ -441,8 +489,6 @@ function Playfield({
               }
             }}
           >
-            {coords && i % 8 === 0 && <small className="rank">{s[1]}</small>}
-            {coords && i >= 56 && <small className="file">{s[0]}</small>}
             {piece && <Piece set={set} {...piece} />}
             {target && <i className={piece ? "capture" : "dot"} />}
           </button>
