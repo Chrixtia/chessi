@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { celebrationYear } from "../lib/season";
 import { ratingHistory } from "../lib/ratings";
-import { initial, match, assist, finish, retry } from "../lib/game";
+import {
+  initial,
+  placementEnd,
+  match,
+  assist,
+  finish,
+  retry,
+} from "../lib/game";
 import { catalog, purchase, type Item } from "../lib/shop";
 
 test("New Year follows local time until midnight after January 7", () => {
@@ -28,7 +35,7 @@ test("Elo series anchors on placement and excludes pending losses and practice",
     if (i % 3 === 0) s = assist(s, puzzle, true);
     assert.deepEqual(ratingHistory(s), actual.slice(-30));
     s = finish(s, puzzle);
-    if (i >= 5) actual.push(s.rating);
+    if (placementEnd(s)) actual.push(s.rating);
     assert.deepEqual(
       ratingHistory(finish(retry(s, puzzle), puzzle)),
       actual.slice(-30),

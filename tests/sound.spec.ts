@@ -1,4 +1,7 @@
+import { seededProfile } from "./fixture";
 import { test, expect } from "@playwright/test";
+
+test.use({ storageState: seededProfile });
 
 test("sound follows actions, respects mute across reloads and resumes on demand", async ({
   page,

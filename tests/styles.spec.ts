@@ -1,5 +1,9 @@
+import { seededProfile } from "./fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { initial, finish, match, assist } from "../lib/game";
+
+// These tests intercept individual asset requests. The offline suite runs with a real worker.
+test.use({ storageState: seededProfile, serviceWorkers: "block" });
 
 function controls(page: Page) {
   return {
@@ -20,7 +24,7 @@ function controls(page: Page) {
     },
   };
 }
-test("home shows the current world, stage and remaining placement count", async ({
+test("home shows the current world, stage and adaptive placement guidance", async ({
   page,
 }) => {
   let player = initial;
@@ -37,7 +41,7 @@ test("home shows the current world, stage and remaining placement count", async 
   await expect(banner).toContainText("Stage 2 of 20");
   await expect(banner.locator('image[href="/map/fox.webp"]')).toBeVisible();
   await expect(page.locator(".feedback")).toContainText(
-    "Play 1 puzzle to get your Elo rating.",
+    "Puzzle difficulty adapts as you play.",
   );
   await button("Explore maps").click();
   await expect(page.locator(".worldTitle")).toContainText("Snowcap Summit");
@@ -207,7 +211,10 @@ test("the graph exposes actual Elo values and supports keyboard inspection", asy
   );
   await capture("37-statistics");
   await slider.press("Home");
-  await expect(slider).toHaveAttribute("aria-valuetext", /^Puzzle 5,/);
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    new RegExp("^Puzzle " + s.placementEnd + ","),
+  );
 });
 
 test("New Year theme expires on a live tab", async ({ page }) => {

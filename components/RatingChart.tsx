@@ -29,7 +29,7 @@ export function RatingChart({ s }: { s: Profile }) {
       {last < 1 ? (
         <p className="muted">
           {last < 0
-            ? "Finish five placement puzzles to start your graph."
+            ? "Finish placement to start your graph."
             : "Starting Elo " +
               ratings[0] +
               ". Finish another puzzle to see the change."}

@@ -1,13 +1,15 @@
-import { placementSize, type Profile } from "./game";
+import { placementEnd, type Profile } from "./game";
 
-// The fifth result sets the rating independently of the placement deltas.
+// The final placement result sets the rating independently of the placement deltas.
 // Undo a pending loss before walking back through completed results.
 export function ratingHistory(s: Profile) {
   const values: number[] = [];
+  const anchor = placementEnd(s);
+  if (!anchor) return values;
   let rating = s.rating - (s.assisted ? s.penalty : 0);
   for (
     let i = s.history.length - 1;
-    i >= placementSize - 1 && values.length < 30;
+    i >= anchor - 1 && values.length < 30;
     i--
   ) {
     values.push(rating);
