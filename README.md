@@ -36,14 +36,14 @@ Choose **Start** and watch the opening move. Click or drag to play the best cont
 
 - The first wrong move or hint fails the puzzle immediately, resets the streak and charges one rating loss. You can keep practicing the line. Stockfish compares the move at depth 12 and gives feedback. A near miss, interrupted analysis or another mistake cannot change the result.
 - The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero gems, XP and solves.
-- Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play. **Home** returns to the start screen with your result saved. The next puzzle clock starts only when you play.
+- Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play. The house button at the top left returns to the start screen with your result saved. The next puzzle clock starts only when you play.
 - The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Reloading restarts the line while preserving the puzzle, clock, hint count, penalty and practice status. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
 
 ### Board arrows and seasonal effects
 
 Right-drag on the board to draw an orange arrow. Shift, Ctrl and Alt select green, red and blue. Right-click to mark a square. Repeat a mark to remove it or left-click to clear. Knight moves bend along the longer leg first. The second hint uses the same geometry, and a failed move has a red arrow.
 
-The loading bar fills for 0.8 seconds while settings and artwork load. The splash then fades away as the pieces land on the board. Reduced motion skips the transition. A checkerboard remains playable even if the board artwork fails to load. Stockfish loads separately when analysis is needed.
+The loading bar fills for 0.8 seconds while settings and artwork load. As the splash fades, the home controls appear in sequence while the pieces land. Opening Statistics counts up the scores, fills the level meter and draws the Elo graph. Reduced motion skips these transitions. A checkerboard remains playable even if the board artwork fails to load. Stockfish loads separately when analysis is needed.
 
 New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
 

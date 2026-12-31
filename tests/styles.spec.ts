@@ -381,3 +381,68 @@ test("existing sets include their matching board with a fallback if the model is
   await button("Start").click();
   await expect(button("Hint")).toBeEnabled();
 });
+
+test("statistics animate on open and keep the full history scrollable without a scrollbar", async ({
+  page,
+}) => {
+  const { button } = controls(page);
+  let player = initial;
+  for (let i = 0; i < 12; i++) player = finish(player, match(player));
+  await page.addInitScript((s) => {
+    localStorage.setItem("chessi.v1", JSON.stringify(s));
+    const observer = new MutationObserver(() => {
+      const score = document.querySelector(".scores b");
+      if (!score) return;
+      const elo = Number(score.textContent?.replaceAll(",", ""));
+      if (elo > 0 && elo < s.rating) performance.mark("counting");
+    });
+    observer.observe(document, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName === "draw-rating") performance.mark("drawing");
+    });
+  }, player);
+  await page.goto("/");
+  await button("Statistics").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("scrollbar-width", "none");
+  await expect(dialog).not.toContainText("Stockfish 18");
+  const elo = dialog.locator(".scores b").first();
+  await expect(elo).toHaveText(player.rating.toLocaleString("en-US"));
+  const animations = () =>
+    page.evaluate(() =>
+      ["counting", "drawing"].map(
+        (name) => performance.getEntriesByName(name).length > 0,
+      ),
+    );
+  await expect.poll(animations).toEqual([true, true]);
+  const oldest = dialog.locator("summary").last();
+  await oldest.scrollIntoViewIfNeeded();
+  await expect(oldest).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => performance.clearMarks());
+  await button("Statistics").click();
+  await expect(elo).toHaveText(player.rating.toLocaleString("en-US"));
+  expect(await animations()).toEqual([false, false]);
+});
+
+test("short landscape result map keeps the pawn clear of the controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  for (const action of ["Start", "Hint", "Hint", "Pass"])
+    await button(action).click();
+  await expect(button("Home")).toBeVisible();
+  await page.setViewportSize({ width: 568, height: 320 });
+  const pawn = await page.locator(".walker").boundingBox();
+  const panel = await page.locator(".mapCard").boundingBox();
+  expect(pawn!.x + pawn!.width).toBeLessThan(panel!.x);
+  await button("Home").click();
+  await expect(button("Start")).toBeEnabled();
+});

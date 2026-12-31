@@ -9,7 +9,6 @@ import {
   SkipForward,
   Map as MapIcon,
   Play,
-  Cpu,
   RotateCcw,
   X,
   LoaderCircle,
@@ -23,7 +22,7 @@ import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
 import { Board } from "../components/Board";
 import Piece from "../components/Piece";
-import { EloChange, RatingProgress, Rewards } from "../components/ScoreChange";
+import { EloChange, RatingProgress } from "../components/ScoreChange";
 import { Journey } from "../components/Journey";
 import { lapXP, maxLevel, progress, worlds } from "../lib/trail";
 import { Stats, Level } from "../components/Profile";
@@ -368,14 +367,6 @@ export default function Home() {
         : unlocked
           ? worlds[location.world][0] + " unlocked!"
           : "Puzzle solved!";
-  const reward = practice
-    ? "Unrated retry · No rewards"
-    : result && (
-        <>
-          <EloChange delta={result.delta} />
-          <Rewards points={result.points} xp={result.xp} />
-        </>
-      );
   const app = (
     <main
       inert={loading}
@@ -399,7 +390,8 @@ export default function Home() {
           pawnSrc={pawn.src}
           xp={profile.xp}
           gain={gain}
-          title={ended ? resultTitle : "Your journey"}
+          title={resultTitle}
+          result={ended && !practice ? result : undefined}
           ratingProgress={
             ended &&
             !practice &&
@@ -411,27 +403,16 @@ export default function Home() {
               />
             )
           }
-          home={
+          home={() => transition(() => resetBoard(profile, "start"))}
+          next={
             ended
-              ? () => transition(() => resetBoard(profile, "start"))
+              ? () => transition(() => resetBoard(profile, "deal"))
               : undefined
           }
           retry={
             ended
               ? () => transition(() => resetBoard(retry(profile, p), "deal"))
               : undefined
-          }
-          reward={
-            ended
-              ? reward
-              : worlds[location.world][0] + " · Stage " + (location.stage + 1)
-          }
-          next={() =>
-            transition(
-              ended
-                ? () => resetBoard(profile, "deal")
-                : () => setPhase("start"),
-            )
           }
           stats={() => show("Stats")}
         />
@@ -513,30 +494,22 @@ export default function Home() {
               <Level s={profile} />
             </section>
             <section className="console">
-              <div className="training">
-                <span aria-live="polite" aria-atomic="true">
-                  {practice ? (
-                    "Unrated retry"
-                  ) : start ? (
-                    "Chess puzzles"
-                  ) : profile.assisted ? (
-                    <>
-                      Failed <EloChange delta={profile.penalty} />
-                    </>
-                  ) : (
-                    "#" + p.id + " · " + p.rating + " Elo"
-                  )}
-                </span>
-                <span>
-                  {start ? (
-                    <>
-                      <Cpu size={16} /> Stockfish 18
-                    </>
-                  ) : (
-                    <Timer profile={profile} />
-                  )}
-                </span>
-              </div>
+              {(!start || practice) && (
+                <div className="training">
+                  <span aria-live="polite" aria-atomic="true">
+                    {practice ? (
+                      "Unrated retry"
+                    ) : profile.assisted ? (
+                      <>
+                        Failed <EloChange delta={profile.penalty} />
+                      </>
+                    ) : (
+                      "#" + p.id + " · " + p.rating + " Elo"
+                    )}
+                  </span>
+                  {!start && <Timer profile={profile} />}
+                </div>
+              )}
 
               <div className="feedback" ref={panel} aria-live="polite">
                 <span
@@ -728,7 +701,7 @@ export default function Home() {
                 </a>{" "}
                 ·{" "}
                 <a href="https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918">
-                  Stockfish 18 source
+                  Stockfish source
                 </a>{" "}
                 · <a href="/engine/Copying.txt">GPLv3</a>
                 <br />

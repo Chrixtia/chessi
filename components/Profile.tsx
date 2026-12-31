@@ -1,3 +1,5 @@
+import { useLayoutEffect, useState } from "react";
+import { gsap } from "gsap";
 import { RatingChart } from "./RatingChart";
 import {
   Trophy,
@@ -6,12 +8,32 @@ import {
   Flame,
   ChartNoAxesColumnIncreasing,
   History,
-  Cpu,
 } from "lucide-react";
 import { EloChange, Rewards } from "./ScoreChange";
 import { levelProgress, maxLevel } from "../lib/trail";
 import { placementSize, type Profile } from "../lib/game";
-export function Scores({ s }: { s: Profile }) {
+
+function Count({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  useLayoutEffect(() => {
+    const motion = gsap.matchMedia();
+    motion.add("(prefers-reduced-motion: no-preference)", () => {
+      const counter = { n: 0 };
+      setShown(0);
+      gsap.to(counter, {
+        n: value,
+        duration: 0.65,
+        ease: "power2.out",
+        onUpdate: () => setShown(Math.round(counter.n)),
+      });
+      return () => setShown(value);
+    });
+    return () => motion.revert();
+  }, [value]);
+  return shown.toLocaleString("en-US");
+}
+
+function Scores({ s }: { s: Profile }) {
   return (
     <section aria-label="Player scores" className="scores panel">
       <div>
@@ -21,9 +43,11 @@ export function Scores({ s }: { s: Profile }) {
             {s.history.length < placementSize ? "Placement" : "Puzzle Elo"}
           </small>
           <b>
-            {s.history.length < placementSize
-              ? s.history.length + "/" + placementSize
-              : s.rating.toLocaleString("en-US")}
+            {s.history.length < placementSize ? (
+              s.history.length + "/" + placementSize
+            ) : (
+              <Count value={s.rating} />
+            )}
           </b>
         </span>
       </div>
@@ -31,14 +55,18 @@ export function Scores({ s }: { s: Profile }) {
         <Gem color="#71d5ff" fill="#328fdb" />
         <span>
           <small>Gems</small>
-          <b>{s.points.toLocaleString("en-US")}</b>
+          <b>
+            <Count value={s.points} />
+          </b>
         </span>
       </div>
       <div>
         <Flame color="#ff9253" fill="#ff7036" />
         <span>
           <small>Streak</small>
-          <b>{s.streak}</b>
+          <b>
+            <Count value={s.streak} />
+          </b>
         </span>
       </div>
     </section>
@@ -81,12 +109,15 @@ export function Stats({ s }: { s: Profile }) {
       <RatingChart s={s} />
       <div className="summary">
         <p>
-          Solved <b>{s.solved}</b>
+          Solved{" "}
+          <b>
+            <Count value={s.solved} />
+          </b>
         </p>
         <p>
           Clean solves{" "}
           <b>
-            {clean} (
+            <Count value={clean} /> (
             {s.history.length
               ? Math.round((clean * 100) / s.history.length)
               : 0}
@@ -94,21 +125,28 @@ export function Stats({ s }: { s: Profile }) {
           </b>
         </p>
         <p>
-          Best streak <b>{best}</b>
+          Best streak{" "}
+          <b>
+            <Count value={best} />
+          </b>
         </p>
         <p>
-          Total XP <b>{s.xp}</b>
-        </p>
-      </div>
-      <h3>
-        <Cpu size={18} /> Stockfish 18
-      </h3>
-      <div className="summary">
-        <p>
-          Moves analyzed <b>{s.engineChecks ?? 0}</b>
+          Total XP{" "}
+          <b>
+            <Count value={s.xp} />
+          </b>
         </p>
         <p>
-          Within 1.5 pawns of the line <b>{s.closeMoves ?? 0}</b>
+          Moves analyzed{" "}
+          <b>
+            <Count value={s.engineChecks ?? 0} />
+          </b>
+        </p>
+        <p>
+          Within 1.5 pawns of the line{" "}
+          <b>
+            <Count value={s.closeMoves ?? 0} />
+          </b>
         </p>
       </div>
       <h3>

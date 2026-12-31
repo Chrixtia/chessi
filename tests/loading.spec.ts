@@ -110,6 +110,14 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
   await page.addInitScript(() => {
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".launch[data-revealing]")) return;
+      const sections = [".identity", ".player", ".console", ".controls"];
+      performance.mark("homeMotion", {
+        detail: sections.map(
+          (selector) =>
+            document.querySelector(selector)!.getAnimations({ subtree: true })
+              .length > 0,
+        ),
+      });
       performance.mark("reveal", {
         detail: document
           .querySelector(".board")!
@@ -153,6 +161,13 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
           (performance.getEntriesByName("reveal")[0] as PerformanceMark).detail,
       ),
     ).toEqual(Array(32).fill("launch-land"));
+    expect(
+      await page.evaluate(
+        () =>
+          (performance.getEntriesByName("homeMotion")[0] as PerformanceMark)
+            .detail,
+      ),
+    ).toEqual([true, true, true, true]);
     const duration = await page.evaluate(
       () => performance.measure("intro", "chessi-launch", "reveal").duration,
     );
@@ -166,4 +181,5 @@ test("the splash fills for 0.8 seconds before the pieces land", async ({
     page.getByRole("button", { name: "Start", exact: true }),
   ).toBeEnabled();
   await expect(piece).toHaveCSS("animation-name", "none");
+  await expect(page.locator("main")).not.toContainText("Stockfish 18");
 });
