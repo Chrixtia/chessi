@@ -15,12 +15,12 @@ import {
   ChevronRight,
   Trophy,
   Gem,
-  Flame,
   Star,
 } from "lucide-react";
 import { LoadingScreen, useLoadingScreen } from "../components/LoadingScreen";
 import { useNewYear, Fireworks, NewYearBadge } from "../components/NewYear";
 import { Board } from "../components/Board";
+import { StreakFlame } from "../components/Streak";
 import Piece from "../components/Piece";
 import { EloChange, RatingProgress } from "../components/ScoreChange";
 import { Journey } from "../components/Journey";
@@ -79,6 +79,7 @@ type Phase =
   | "deal"
   | "setup"
   | "opening"
+  | "resuming"
   | "map"
   | "play"
   | "reply"
@@ -130,7 +131,8 @@ export default function Home() {
   const [index, setIndex] = useState(1);
   const [wrong, setWrong] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [hint, setHint] = useState<"" | "move" | "idea">("");
+  const hint = phase === "play" ? profile.attempt?.hint : undefined;
+  const session = useRef(0);
   const [practiceEnd, setPracticeEnd] = useState(false);
   const [invert, flip] = useState(false);
 
@@ -153,7 +155,8 @@ export default function Home() {
     analyzing = phase === "thinking";
   const finishing = phase === "finishing";
   const replying = phase === "reply" || phase === "responding";
-  const busy = setup || analyzing || replying || finishing;
+  const busy =
+    setup || phase === "resuming" || analyzing || replying || finishing;
   const result = profile.history.at(-1);
   const practice = profile.attempt?.practice || practiceEnd;
   const played = profile.history.length;
@@ -221,19 +224,36 @@ export default function Home() {
     setPracticeEnd(false);
     setProfile(player);
     setPuzzle(match(player));
-    setIndex(0);
-    setPhase(destination);
-    setHint("");
+    const resume = destination === "setup" && player.attempt;
+    setIndex(resume ? (resume.turn ?? 1) : 0);
+    setPhase(resume ? "resuming" : destination);
     setWrong("");
-    flip(false);
+    flip(!!resume && !!resume.flipped);
+  }
+  function goHome(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      event.currentTarget.animate(
+        [
+          { transform: "scale(1)" },
+          { transform: "translateY(-4px) rotate(-5deg) scale(1.08)" },
+          { transform: "scale(1)" },
+        ],
+        { duration: 360, easing: "ease-out" },
+      );
+    }
+    if (start || finishing) return;
+    // A delayed engine verdict or reply must not reclaim a paused game.
+    session.current++;
+    const paused = clock(profile, p, false, Date.now());
+    resetBoard(paused, "start");
   }
   async function play(uci: string) {
     if (phase !== "play") return;
 
+    const active = session.current;
     const paused = clock(profile, p, false, Date.now());
     const test = position(p, index);
     const move = test.move(uci);
-    setHint("");
     if (uci !== p.moves[index] && !test.isCheckmate()) {
       sound("mistake");
       setWrong(uci);
@@ -243,6 +263,7 @@ export default function Home() {
       setProfile(failedProfile);
       try {
         const verdict = await judge(game.fen(), uci, p.moves[index]);
+        if (session.current !== active) return;
         setFeedback(verdict.text);
         if (!practice)
           setProfile({
@@ -252,6 +273,7 @@ export default function Home() {
             evaluation: verdict.evaluation,
           });
       } catch {
+        if (session.current !== active) return;
         setFeedback("Analysis unavailable. Retry or ask for a hint.");
       }
       sound("verdict");
@@ -266,10 +288,15 @@ export default function Home() {
       setProfile(finish(paused, p));
       setPhase("finishing");
     } else {
-      setProfile(paused);
+      // Save the position after the forced reply before animating either move.
+      setProfile({
+        ...paused,
+        attempt: { ...paused.attempt!, turn: index + 2, hint: undefined },
+      });
       setPhase("reply");
       setIndex(index + 1);
       await wait(480);
+      if (session.current !== active) return;
       setIndex(index + 2);
       setPhase("responding");
       sound("reply");
@@ -283,7 +310,7 @@ export default function Home() {
       setPhase("opening");
       sound("reply");
     }
-    if (phase === "responding" || phase === "opening") {
+    if (phase === "responding" || phase === "opening" || phase === "resuming") {
       const now = Date.now();
       setProfile((s) => clock(s, p, true, now));
       setPhase("play");
@@ -310,10 +337,19 @@ export default function Home() {
       ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
       : "Fails the puzzle. Elo stays at the minimum.";
   }
-  function giveHint() {
+  function giveHint(event: React.MouseEvent<HTMLButtonElement>) {
     if (!hinted) return;
     setProfile(hinted);
-    setHint(profile.attempt?.hints ? "move" : "idea");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      event.currentTarget.animate(
+        [
+          { transform: "scale(.96)", background: "#ff655f", color: "#381416" },
+          { transform: "scale(1.025)", background: "#ff9787", offset: 0.42 },
+          { transform: "scale(1)" },
+        ],
+        { duration: 480, easing: "ease-out" },
+      );
+    }
   }
   function choose(item: Style) {
     if (item === "Pine") return setProfile({ ...profile, pawn: undefined });
@@ -330,14 +366,20 @@ export default function Home() {
   const pawn = pawnStyle(profile.pawn);
   const turn = black ? "Black" : "White";
   function feedbackText(): [string, string] {
+    if (start && profile.attempt)
+      return [
+        "Puzzle paused",
+        practice
+          ? "Resume your unrated retry."
+          : "Continue where you left off.",
+      ];
+    if (phase === "resuming") return ["Resuming…", "Restoring your position."];
     if (start)
       return [
         year ? "Happy New Year!" : "Ready to play?",
-        practice
-          ? "Resume your unrated retry."
-          : placing
-            ? "Play five puzzles to estimate your Elo."
-            : "Start a puzzle to test your tactics.",
+        placing
+          ? "Play five puzzles to estimate your Elo."
+          : "Start a puzzle to test your tactics.",
       ];
     if (setup) return ["Setting up…", "Watch the opening move."];
     if (finishing) {
@@ -390,6 +432,7 @@ export default function Home() {
           pawnSrc={pawn.src}
           xp={profile.xp}
           gain={gain}
+          streak={ended && !practice && !failed ? profile.streak : 0}
           title={resultTitle}
           result={ended && !practice ? result : undefined}
           ratingProgress={
@@ -421,8 +464,16 @@ export default function Home() {
           {year && start && <Fireworks map={false} />}
           <header className="identity">
             <h1>
-              <img src="/chessi-192.png" alt="" />
-              Chessi
+              <button
+                className="brand"
+                aria-label="Chessi home"
+                title={start ? "Home" : "Pause and return home"}
+                onClick={goHome}
+                data-sound="close"
+              >
+                <img src="/chessi-192.png" alt="" />
+                Chessi
+              </button>
             </h1>
             {year && <NewYearBadge year={year} />}
             <button
@@ -446,6 +497,7 @@ export default function Home() {
           </header>
           <Board
             launching={loading}
+            resuming={phase === "resuming"}
             theme={prefs.theme}
             set={profile.pieces}
             finishing={finishing}
@@ -483,7 +535,7 @@ export default function Home() {
                   </span>
                 </span>
                 <span title="Streak">
-                  <Flame color="#ff9950" fill="#ff6938" />
+                  <StreakFlame count={profile.streak} />
                   <span>
                     {profile.streak}
                     <small>Streak</small>
@@ -511,7 +563,12 @@ export default function Home() {
                 </div>
               )}
 
-              <div className="feedback" ref={panel} aria-live="polite">
+              <div
+                className="feedback"
+                ref={panel}
+                data-hint={hint}
+                aria-live="polite"
+              >
                 <span
                   className="turnDisc"
                   data-black={black && !start}
@@ -526,7 +583,7 @@ export default function Home() {
                   ) : missed ? (
                     <X />
                   ) : hint ? (
-                    <Lightbulb />
+                    <Lightbulb key={hint} />
                   ) : (
                     <Piece
                       set={profile.pieces}
@@ -549,7 +606,8 @@ export default function Home() {
                   data-sound="start"
                   onClick={() => resetBoard(profile, "setup")}
                 >
-                  <Play fill="currentColor" /> Start
+                  <Play fill="currentColor" />{" "}
+                  {profile.attempt ? "Continue" : "Start"}
                 </button>
               ) : missed ? (
                 <button
@@ -616,7 +674,14 @@ export default function Home() {
                   title="Flip board"
                   disabled={busy}
                   data-sound="flip"
-                  onClick={() => flip(!invert)}
+                  onClick={() => {
+                    flip(!invert);
+                    if (profile.attempt)
+                      setProfile({
+                        ...profile,
+                        attempt: { ...profile.attempt, flipped: !invert },
+                      });
+                  }}
                 >
                   <ArrowRightLeft className="rotate-90" />
                   <span>Flip</span>

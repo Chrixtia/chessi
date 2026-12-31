@@ -1,0 +1,235 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  letter-spacing: inherit;
+  min-height: 40px;
+  border-radius: 8px;
+}
+.streakFlame {
+  overflow: visible;
+  flex-shrink: 0;
+}
+.streakBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font: 900 16px var(--round);
+}
+.streakBadge svg {
+  width: 19px;
+  height: 23px;
+}
+.streakOverlay {
+  --size: min(46vw, 32dvh, 210px);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  display: grid;
+  place-items: center;
+}
+.streakOverlay > div {
+  position: relative;
+  width: var(--size);
+  height: calc(1.2 * var(--size));
+}
+.streakOverlay svg {
+  width: 100%;
+  height: 100%;
+}
+.streakOverlay strong {
+  position: absolute;
+  inset: 46% 0 8%;
+  display: grid;
+  place-items: center;
+  font: 1000 calc(var(--size) * 0.29) / 1 var(--round);
+  color: #12233c;
+}
+.shopToast {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.shopToast span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: #14251d;
+  color: #c7f99b;
+  border: 1px solid #70896a;
+  padding: 9px 16px;
+  border-radius: 14px;
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flameBody {
+    animation: flicker 1.08s ease-in-out infinite alternate;
+  }
+  .flameCore {
+    transform-origin: 20px 44px;
+    animation: kindle 580ms ease-in-out infinite alternate;
+  }
+  .streakFlame {
+    transition: color 380ms;
+  }
+  .streakOverlay .streakFlame {
+    transition: none;
+  }
+  .shopToast span {
+    animation: equipped 1.5s ease-out both;
+  }
+  .shopHeader > *,
+  .categories button,
+  .shopCatalog > .muted,
+  .arrived,
+  .setViewer > *,
+  .setLineup img,
+  .turnBoard,
+  .inner > :is(h2, h3, label, p, details, .close),
+  details[open] p,
+  .promotion button,
+  .controls .pass,
+  .resultSummary > div,
+  .mapCard .controls button,
+  .mapXP,
+  .mapTop button,
+  .mapInfo {
+    animation: pop 280ms ease-out backwards;
+  }
+  .shopHeader .wallet,
+  .mapInfo,
+  .mapXP,
+  .inner > label:nth-of-type(2),
+  .categories button:nth-child(2),
+  .setViewer > p,
+  .collection > .arrived:nth-child(3n + 2) {
+    animation-delay: 60ms;
+  }
+  .categories button:nth-child(3),
+  .inner > label:nth-of-type(3),
+  .setViewer > .modelStage,
+  .collection > .arrived:nth-child(3n),
+  .resultSummary > div + div,
+  .mapCard .controls button {
+    animation-delay: 110ms;
+  }
+  .collection > .arrived:nth-child(4),
+  .setLineup img {
+    animation-delay: 150ms;
+  }
+  .arrived .piecePreview img:not(.setBase),
+  .arrived :is(.boardPreview, .pawnPreview),
+  .shopItem[aria-pressed="true"] svg,
+  .setLineup img,
+  .feedback[data-hint] .turnDisc svg {
+    animation: lift-icon 340ms ease-out 100ms backwards;
+  }
+  .arrived .piecePreview img:nth-child(3),
+  .setLineup img:nth-child(even) {
+    animation-delay: 180ms;
+  }
+  .arrived .piecePreview img:nth-child(4) {
+    animation-delay: 230ms;
+  }
+  .shopItem:not(:disabled):hover .piecePreview,
+  .brand:hover img {
+    transform: translateY(-2px);
+  }
+  .piecePreview,
+  .brand img,
+  .shopItem,
+  .categories button,
+  .tool,
+  .primary,
+  .view3d,
+  .shopLink,
+  .turnDisc,
+  summary::before {
+    transition:
+      transform 160ms ease-out,
+      background-color 180ms,
+      color 180ms,
+      filter 160ms;
+  }
+  .shopItem:not(:disabled):active,
+  .view3d:active,
+  .shopLink:active,
+  .categories button:active {
+    transform: scale(0.97);
+  }
+  .square.selected .piece {
+    animation: select-piece 180ms ease-out;
+  }
+  .capture,
+  .dot {
+    animation: pop 145ms ease-out;
+  }
+  .training .eloChange {
+    animation: hint-loss 420ms ease-out;
+  }
+  .feedback[data-hint] .turnDisc svg {
+    animation-delay: 0ms;
+  }
+  .boardModel[data-ready="true"] {
+    animation: reveal-chart 220ms ease-out;
+  }
+}
+@keyframes flicker {
+  45% {
+    d: path(
+      "M20 46 C4 46 0 29 8 14 Q7 21 13 24 C11 14 22 12 23 1 Q32 12 28 23 Q34 19 32 11 C44 31 35 46 20 46Z"
+    );
+  }
+  to {
+    d: path(
+      "M20 46 C3 46 1 32 6 15 Q9 23 14 22 C11 16 20 12 16 4 Q29 9 27 21 Q32 20 34 18 C41 29 37 46 20 46Z"
+    );
+  }
+}
+@keyframes kindle {
+  from {
+    transform: scale(0.92, 0.75) rotate(-6deg);
+  }
+  to {
+    transform: scale(1.08, 1.08) rotate(7deg);
+  }
+}
+@keyframes lift-icon {
+  from {
+    opacity: 0;
+    transform: translateY(12%) scale(0.84);
+  }
+  68% {
+    transform: translateY(-4%) scale(1.05);
+  }
+}
+@keyframes hint-loss {
+  from {
+    background-color: #d03a46;
+    transform: scale(1.15);
+  }
+}
+@keyframes equipped {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes select-piece {
+  50% {
+    scale: 1.08;
+  }
+}

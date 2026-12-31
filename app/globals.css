@@ -206,7 +206,6 @@ h2 {
   width: 28px;
   height: 28px;
   stroke-width: 2.1;
-  filter: drop-shadow(0 2px 0 #0003);
 }
 .scores small {
   font-size: 13px;
@@ -497,7 +496,6 @@ aside {
 .scoreButton span svg {
   width: 6cqw;
   height: auto;
-  filter: drop-shadow(0 2px #1113);
 }
 .scoreButton > svg {
   color: #9c9faa;
@@ -596,8 +594,8 @@ aside .controls .tool {
   color: #ffa792;
 }
 .turnDisc[data-hint="true"] {
-  background: #51412c;
-  color: #ffdb91;
+  background: #622f38;
+  color: #ff9d92;
 }
 .turnDisc[data-hint="true"] svg {
   width: 56%;
@@ -1752,10 +1750,6 @@ body:has(.app[data-year]) {
   .fireworks .firework {
     animation: firework 0.95s ease-out backwards;
   }
-  .shopItem[aria-pressed="true"] img,
-  .shopItem[aria-pressed="true"] i {
-    animation: pop 0.22s ease-out;
-  }
 }
 @keyframes firework {
   from {
@@ -1846,7 +1840,6 @@ body:has(.app[data-year]) {
   position: absolute;
   z-index: -1;
   top: 3%;
-  filter: drop-shadow(0 6px 4px #1117);
 }
 .piecePreview .setBase[src*="/boards/"] {
   height: 95%;
@@ -1891,7 +1884,6 @@ body:has(.app[data-year]) {
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 12px 8px #1118);
 }
 .modelStage .boardModel {
   touch-action: pan-y;

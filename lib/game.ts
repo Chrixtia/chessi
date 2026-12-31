@@ -35,6 +35,10 @@ export type Profile = typeof base & {
     since?: number;
     mistakes: number;
     hints?: number;
+    // Odd indices are solver turns. Never resume on an opponent move.
+    turn?: number;
+    hint?: "idea" | "move";
+    flipped?: boolean;
   };
   owned?: string[];
   pawn?: string;
@@ -155,6 +159,7 @@ export function assist(s: Profile, p: Puzzle, hint = false): Profile {
       ...attempt,
       mistakes: attempt.mistakes + Number(!hint),
       hints: (attempt.hints ?? 0) + Number(hint),
+      hint: hint ? (attempt.hints ? "move" : "idea") : undefined,
     },
   };
 }
@@ -237,6 +242,18 @@ export function loadProfile(raw: string | null): Profile {
           (p.attempt.since !== undefined && !Number.isFinite(p.attempt.since)))
       )
         delete p.attempt;
+      if (p.attempt) {
+        const a = p.attempt;
+        const puzzle = byId.get(a.id)!;
+        if (
+          !Number.isInteger(a.turn) ||
+          a.turn % 2 !== 1 ||
+          a.turn >= puzzle.moves.length
+        ) {
+          delete a.turn;
+        }
+        if (a.hint !== "idea" && a.hint !== "move") delete a.hint;
+      }
       if (
         !Number.isFinite(p.deviation) ||
         p.deviation < minDeviation ||

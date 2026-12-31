@@ -34,10 +34,11 @@ Import this GitHub repository as a Next.js project with the repository root as t
 
 Choose **Start** and watch the opening move. Click or drag to play the best continuation. Chessi plays the opponent’s replies. An immediate alternative checkmate also wins.
 
+- Each clean solve celebrates the streak. The flame changes from red to orange at 3, yellow at 5, white at 10 and blue at 20. Reduced motion keeps the color and count without the celebration or looping flame.
 - The first wrong move or hint fails the puzzle immediately, resets the streak and charges one rating loss. You can keep practicing the line. Stockfish compares the move at depth 12 and gives feedback. A near miss, interrupted analysis or another mistake cannot change the result.
 - The Hint button previews the first rating deduction. The first hint describes a tactic. The second shows the move, including promotion, and unlocks **Pass**. Passing finishes the failed attempt. Finishing the line after a failure also earns zero gems, XP and solves.
 - Choose **Retry** on the result screen to replay from the beginning. This practice run leaves placement, rating, streak, history and rewards unchanged. **Next puzzle** resumes rated play. The house button at the top left returns to the start screen with your result saved. The next puzzle clock starts only when you play.
-- The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Reloading restarts the line while preserving the puzzle, clock, hint count, penalty and practice status. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
+- The browser saves results and preferences under `chessi.v1` and `chessi.v1.settings` in localStorage. Tap the horse or **Chessi** to pause the clock and return home. **Continue** restores the next playable position, board orientation, hints, penalty and practice status, even after a reload. Clearing site data resets progress. All puzzle data ships to the browser, so this is self-scored training.
 
 ### Board arrows and seasonal effects
 

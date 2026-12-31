@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { Result } from "../lib/game";
 import { EloChange, Rewards } from "./ScoreChange";
+import { StreakCelebration } from "./Streak";
 import { Fireworks } from "./NewYear";
 import { sound } from "../lib/sound";
 import { gsap } from "gsap";
@@ -65,6 +66,7 @@ export function Journey({
   pawnFilter,
   xp,
   gain,
+  streak,
   title,
   result,
   ratingProgress,
@@ -78,6 +80,7 @@ export function Journey({
   pawnFilter?: string;
   xp: number;
   gain: number;
+  streak: number;
   title: string;
   result?: Result;
   ratingProgress?: ReactNode;
@@ -414,6 +417,7 @@ export function Journey({
                 >
                   <div>
                     <h2>{jump < 1 && crossing ? "Puzzle solved!" : title}</h2>
+                    {streak > 0 && <StreakCelebration count={streak} />}
                     {result && <EloChange delta={result.delta} />}
                   </div>
                   <div>

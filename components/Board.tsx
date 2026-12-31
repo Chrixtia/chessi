@@ -10,6 +10,7 @@ import Piece from "./Piece";
 type Props = {
   set?: string;
   launching: boolean;
+  resuming: boolean;
   game: Chess;
   finishing: boolean;
   landed: () => void;
@@ -164,6 +165,7 @@ export function Board({ theme, ...props }: Props & { theme: string }) {
 function Playfield({
   set,
   launching,
+  resuming,
   game,
   finishing,
   landed,
@@ -224,7 +226,7 @@ function Playfield({
       queueMicrotask(landed);
       return;
     }
-    if (!before || !history.length || before.flip !== flip) {
+    if (!before || resuming || !history.length || before.flip !== flip) {
       if (before && !history.length && before.game !== game) sound("deal");
       return arrange(
         root,

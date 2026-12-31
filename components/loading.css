@@ -50,7 +50,6 @@
   font: 1000 1em/1.08 var(--round);
   letter-spacing: -0.052em;
   color: #fff;
-  text-shadow: 0 0.066em #0b151d44;
 }
 .launchBursts,
 .launchGreeting {
@@ -286,5 +285,29 @@
   }
   70% {
     transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .launchCenter strong span {
+    display: inline-block;
+    animation: letter-land 420ms cubic-bezier(0.19, 0.8, 0.25, 1.2) backwards;
+  }
+  .launchGreeting,
+  .launchCenter p {
+    animation: home-enter 300ms ease-out 260ms backwards;
+  }
+  .launchCenter p {
+    animation-delay: 380ms;
+  }
+}
+@keyframes letter-land {
+  from {
+    opacity: 0;
+    transform: translateY(0.48em) rotate(-8deg) scale(0.82);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-0.055em);
   }
 }
