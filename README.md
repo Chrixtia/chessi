@@ -1,12 +1,6 @@
 <h1 align="center">
-  <img src="./assets/chessi-banner.webp" alt="Chessi" width="100%" />
+  <a href="https://chessi-web.vercel.app/"><img src="./assets/chessi-banner.webp" alt="Play Chessi" width="100%" /></a>
 </h1>
-
-<p align="center">
-  <a href="https://chessi-mu.vercel.app/"><img src="https://img.shields.io/badge/Play-Chessi-9cdb56?labelColor=173f34" alt="Play Chessi" /></a>
-  <a href="#puzzle-pack"><img src="https://img.shields.io/badge/Lichess-1%2C000_puzzles-f3c75b?labelColor=173f34" alt="1,000 Lichess puzzles" /></a>
-  <a href="#offline-play"><img src="https://img.shields.io/badge/Stockfish_18-on_device-7cd3ff?labelColor=173f34" alt="Stockfish 18 on device" /></a>
-</p>
 
 <p align="center">
   <strong>Find the tactic. Climb the map.</strong><br />
@@ -25,7 +19,7 @@
 
 ## Quick start
 
-[**Play Chessi**](https://chessi-mu.vercel.app/) and choose **Start**. Watch the opening move, then tap or drag a piece to play the best continuation. Chessi plays the replies. An alternative immediate checkmate wins too.
+[**Play Chessi**](https://chessi-web.vercel.app/) and choose **Start**. Watch the opening move, then tap or drag a piece to play the best continuation. Chessi plays the replies. An alternative immediate checkmate wins too.
 
 1. **Play five rated puzzles.** The next position follows your estimated strength. A clean solve earns gems and XP.
 2. **Explore a mistake.** Stockfish checks your move locally at depth 12. Try the position again or use **Hint** for a tactical idea. A second hint shows the current move and unlocks **Pass**.
@@ -132,21 +126,10 @@ The [Lichess database](https://database.lichess.org/#puzzles) provides the CC0 p
 
 ## Artwork
 
-The [Blender banner](./art/banner.py) pairs the [app’s green knight logo](./art/studio.py) with raised Nunito lettering on a solid green background. The showcase uses screenshots of the running app.
-
 <details>
 <summary><strong>Rebuild the Blender assets</strong></summary>
 
-Use Blender 4.3 on Linux. For the banner, run `npm ci` first to install Nunito. Make FontTools, Brotli and skia-pathops available to Blender’s Python. For example, with a matching Python version, run the following from the project root.
-
-```sh
-python3 -m pip install --target /tmp/chessi-fonts fonttools brotli skia-pathops
-PYTHONPATH=/tmp/chessi-fonts SAVE=1 blender --python-use-system-env -b --python-exit-code 1 -P art/banner.py
-```
-
-This writes `assets/chessi-banner.webp` and an editable `art/banner.blend`. Omit `SAVE=1` for just the image. Use `SCALE=50 SAMPLES=4` for a quick preview.
-
-Run `sh art/render.sh` with ImageMagick 6 to rebuild the game artwork. For a smaller change, run an individual script with `blender -b --python-exit-code 1 -P art/boards.py`, replacing the script as needed.
+Run `sh art/render.sh` with Blender 4.3 and ImageMagick 6 on Linux to rebuild the game artwork. For a smaller change, run an individual script with `blender -b --python-exit-code 1 -P art/boards.py`, replacing the script as needed.
 
 | Script | Output |
 | --- | --- |
