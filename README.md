@@ -24,7 +24,7 @@ For a repeatable map scroll benchmark, serve the production build, then run `nod
 
 ## UI development
 
-The project includes three [UI Skills](https://github.com/ibelick/skills) under `.agents/skills`. Use `improve-ui` for read-only design reviews, `baseline-ui` for visual polish and `fixing-accessibility` for keyboard and screen reader support. The source revision is pinned in `skills-lock.json`. The skills are development resources and carry their own [MIT license](.agents/skills/LICENSE).
+The project includes three [UI Skills](https://github.com/ibelick/skills) under `.agents/skills`. Use `improve-ui` for read-only design reviews, `baseline-ui` for visual polish and `fixing-accessibility` for keyboard and screen reader support. These three skills use the [MIT license](.agents/skills/LICENSE). Use Anthropic’s [Frontend Design](.agents/skills/frontend-design/SKILL.md) for layout and visual direction. It uses the [Apache 2.0 license](.agents/skills/frontend-design/LICENSE.txt). All four revisions are pinned in `skills-lock.json`.
 
 ## Vercel
 
@@ -49,6 +49,8 @@ The loading bar fills for 0.8 seconds while settings and artwork load. As the sp
 New Year colors and fireworks run each year from December 30 through January 7 in the device's local time. The theme updates at midnight and when returning to the tab, without replacing equipped styles. Reduced motion keeps the decorations still.
 
 ### Board and piece sets
+
+The player panel shows your current world, stage and equipped map pawn. On short screens, the illustration folds away to keep level progress and puzzle controls visible. All four piece sets use black outlines. Merida uses a contrast adjustment on the original SVGs. Alpine, Jade and Regal use black strokes in the Blender artwork.
 
 In **Shop → Chess sets**, use the 3D button to inspect a set before buying. Drag the board or move the rotation slider. Alpine (30 gems) pairs faceted ice with silver trim, Jade (75 gems) has lotus carvings and veined stone, and Regal (160 gems) uses rosewood, brass and garnets. Each set includes a matching frame and pieces. Owners of earlier piece sets get the matching board automatically. Equipping a set selects its suggested palette. Change it under **Colors** or **Settings → Board color** without spending gems or swapping pieces.
 

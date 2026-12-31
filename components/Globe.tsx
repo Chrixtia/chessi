@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef } from "react";
-import { stages, worlds } from "../lib/trail";
+import { stages, worlds, worldAtlas } from "../lib/trail";
 
 // Orthographic projection in percentages of the landscape. Each point
 // rotates around the horizontal axis at a radius set by its distance from it.
@@ -204,7 +204,7 @@ export const Globe = memo(function Globe({ view }: { view: number }) {
               else atlases.current.delete(index);
             }}
             alt=""
-            src={"/map/world-" + String(index + 1).padStart(2, "0") + ".webp"}
+            src={worldAtlas(index)}
             decoding="async"
             onLoad={schedule}
           />
