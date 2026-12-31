@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { EloChange, Rewards } from "./ScoreChange";
 import { levelProgress, maxLevel } from "../lib/trail";
-import { placementEnd, type Profile } from "../lib/game";
+import { placementEnd, placementSize, type Profile } from "../lib/game";
 
 function Count({ value }: { value: number }) {
   const [shown, setShown] = useState(value);
@@ -37,19 +37,20 @@ function Count({ value }: { value: number }) {
 }
 
 function Scores({ s }: { s: Profile }) {
+  const placing = !placementEnd(s);
   return (
     <section aria-label="Player scores" className="scores panel">
       <div>
         <Trophy color="#ffca47" fill="#efab24" />
         <span>
-          <small>{!placementEnd(s) ? "Placement" : "Puzzle Elo"}</small>
+          <small>
+            {placing
+              ? `Placement ${s.history.length}/${placementSize}`
+              : "Puzzle Elo"}
+          </small>
           <b>
-            {!placementEnd(s) ? (
-              s.estimate ? (
-                "≈" + s.estimate
-              ) : (
-                "—"
-              )
+            {placing ? (
+              "≈" + s.rating.toLocaleString("en-US")
             ) : (
               <Count value={s.rating} />
             )}
@@ -191,12 +192,12 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        Placement adapts to each result until your estimate settles or you
-        finish 10 puzzles. Rated puzzles change Elo by 2–7, down to 100. Harder
-        puzzles give larger gains and smaller losses. A mistake, hint or pass
-        counts as one loss. Stockfish feedback and time never change Elo. Clean
-        solves earn 3–5 gems plus XP. Aim for 15 seconds per move for full
-        rewards. Retries are unrated.
+        The first five rated puzzles estimate your Elo. Each result updates the
+        estimate using the difficulty of all puzzles played so far. After
+        placement, Elo changes by 2–7 per puzzle, down to 100. A mistake, hint
+        or pass counts as one loss. Stockfish feedback and time never change
+        Elo. Clean solves earn 3–5 gems plus XP. Aim for 15 seconds per move for
+        full rewards. Retries are unrated.
       </p>
     </>
   );

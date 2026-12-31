@@ -7,6 +7,7 @@ import { gsap } from "gsap";
 import {
   Settings,
   ArrowRightLeft,
+  ArrowUpRight,
   Lightbulb,
   SkipForward,
   Map as MapIcon,
@@ -34,6 +35,7 @@ import { Dialog } from "../components/Dialog";
 import {
   initial,
   placementEnd,
+  placementSize,
   retry,
   loadProfile,
   match,
@@ -506,7 +508,6 @@ export default function Home() {
             result && (
               <RatingProgress
                 anchor={anchor}
-                estimate={profile.estimate}
                 played={played}
                 rating={profile.rating}
                 delta={result.delta}
@@ -594,12 +595,11 @@ export default function Home() {
                 <span title="Puzzle Elo">
                   <Trophy color="#ffcd54" fill="#e5a52d" />
                   <span>
-                    {placing
-                      ? profile.estimate
-                        ? "≈" + profile.estimate
-                        : "—"
-                      : profile.rating.toLocaleString("en-US")}
-                    <small>{placing ? "Placement" : "Elo"}</small>
+                    {placing && "≈"}
+                    {profile.rating.toLocaleString("en-US")}
+                    <small>
+                      {placing ? `Placement ${played}/${placementSize}` : "Elo"}
+                    </small>
                   </span>
                 </span>
                 <span title="Gems">
@@ -852,15 +852,40 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress and purchases save on this device. Placement uses up to
-                10 rated puzzles to estimate your Elo. Each puzzle adjusts to
-                your results. A mistake, hint or pass fails the puzzle, resets
-                your streak and costs 2–7 Elo once, down to 100. The second hint
-                shows the move and unlocks Pass. Clean solves earn 3–5 gems and
-                XP. Retry from the result screen to practice without changing
-                your scores.
+                Your first five rated puzzles set your starting Elo. A mistake
+                or hint updates the estimate immediately and ends your streak.
+                After placement, each result changes Elo by 2–7 points, down to
+                100. The second hint unlocks Pass. Retrying a finished puzzle is
+                unrated.
               </p>
-              <p className="muted">{offline}</p>
+              <p className="muted">
+                {offline} · Progress saves on this device.
+              </p>
+              <nav
+                className="creatorLinks"
+                aria-label="Chrixtia on social media"
+              >
+                <strong>Created by Chrixtia</strong>
+                {[
+                  ["Instagram", "https://www.instagram.com/chrixtia_/"],
+                  ["GitHub", "https://github.com/chrixtia"],
+                  ["X", "https://x.com/Chrixtia_"],
+                  [
+                    "Facebook",
+                    "https://www.facebook.com/profile.php?id=100023033084765",
+                  ],
+                ].map(([label, href]) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {label}
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                ))}
+              </nav>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
                   Lichess puzzles · CC0

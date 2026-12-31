@@ -693,3 +693,26 @@ test("Map and Home still animate if the browser blocks or skips a snapshot", asy
   await expect(button("Start")).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test("Settings links directly to the creator's profiles", async ({ page }) => {
+  await page.goto("/");
+  await controls(page).button("Settings").click();
+  const social = page.getByRole("navigation", {
+    name: "Chrixtia on social media",
+  });
+  for (const [name, href] of [
+    ["Instagram", "https://www.instagram.com/chrixtia_/"],
+    ["GitHub", "https://github.com/chrixtia"],
+    ["X", "https://x.com/Chrixtia_"],
+    ["Facebook", "https://www.facebook.com/profile.php?id=100023033084765"],
+  ]) {
+    const link = social.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  expect(await social.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});
