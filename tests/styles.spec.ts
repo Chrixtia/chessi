@@ -546,6 +546,7 @@ test("Full animations override reduced device motion across reload and animate P
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "animate", { value: undefined });
     Object.defineProperty(document, "startViewTransition", {
       value: undefined,
     });
@@ -606,4 +607,31 @@ test("Full animations override reduced device motion across reload and animate P
   await expect(flame).toHaveCSS("animation-name", "none");
   await motion.selectOption("system");
   await expect(flame).toHaveCSS("animation-name", "flicker");
+});
+
+test("the home screen can enable full motion when the browser asks for reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { button } = controls(page);
+  await page.goto("/");
+  await expect(button("Start")).toBeEnabled();
+  const enable = button("Enable animations");
+  await expect(enable).toBeInViewport();
+  await enable.click();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "flicker",
+  );
+  await expect(enable).toBeHidden();
+  await page.reload();
+  await button("Settings").click();
+  await expect(page.getByLabel("Animations")).toHaveValue("full");
+  await page.getByLabel("Animations").selectOption("reduced");
+  await button("Close").click();
+  await expect(enable).toBeHidden();
+  await expect(page.locator(".flameBody").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 });

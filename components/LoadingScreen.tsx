@@ -12,7 +12,7 @@ const firstPaint = `{
   let motion;
   try { motion = JSON.parse(localStorage.getItem("chessi.v1.settings"))?.motion; } catch {}
   document.documentElement.dataset.motion = motion === "full" || motion === "reduced"
-    ? motion : matchMedia("${motionQuery}").matches ? "reduced" : "full";
+    ? motion : window.matchMedia?.("${motionQuery}")?.matches ? "reduced" : "full";
   performance.mark("chessi-launch");
   setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
   const today = new Date();

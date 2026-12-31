@@ -119,27 +119,33 @@ function clue(game: Chess, move: string) {
   return "Look for a quiet move that creates a threat.";
 }
 const key = "chessi.v1";
+function animateScreen() {
+  const screen = document.querySelector("main");
+  if (!screen || reducedMotion()) return;
+  gsap.fromTo(
+    screen,
+    { opacity: 0, scale: screen.classList.contains("mapPage") ? 1.12 : 0.86 },
+    {
+      opacity: 1,
+      scale: 1,
+      duration: 0.38,
+      ease: "power2.out",
+      clearProps: "opacity,transform",
+      overwrite: "auto",
+    },
+  );
+}
+
 function transition(change: () => void) {
   if (reducedMotion()) return change();
   if (document.startViewTransition) {
-    document.startViewTransition(() => flushSync(change));
+    const view = document.startViewTransition(() => flushSync(change));
+    // Browsers can skip the snapshot even when they support the API.
+    view.ready.catch(() => view.updateCallbackDone.then(animateScreen));
     return;
   }
-  // Keep navigation visible on browsers without View Transitions.
   flushSync(change);
-  const screen = document.querySelector("main");
-  screen?.animate(
-    [
-      {
-        opacity: 0,
-        transform: screen.classList.contains("mapPage")
-          ? "scale(1.12)"
-          : "scale(.86)",
-      },
-      { opacity: 1, transform: "none" },
-    ],
-    { duration: 380, easing: "ease-out" },
-  );
+  animateScreen();
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
@@ -251,14 +257,16 @@ export default function Home() {
   }
   function goHome(event: React.MouseEvent<HTMLButtonElement>) {
     if (!reducedMotion()) {
-      event.currentTarget.animate(
-        [
-          { transform: "scale(1)" },
-          { transform: "translateY(-4px) rotate(-5deg) scale(1.08)" },
-          { transform: "scale(1)" },
-        ],
-        { duration: 360, easing: "ease-out" },
-      );
+      gsap.to(event.currentTarget, {
+        y: -4,
+        rotation: -5,
+        scale: 1.08,
+        duration: 0.18,
+        repeat: 1,
+        yoyo: true,
+        clearProps: "transform",
+        overwrite: "auto",
+      });
     }
     if (start || finishing) return;
     // A delayed engine verdict or reply must not reclaim a paused game.
@@ -362,13 +370,17 @@ export default function Home() {
     if (!hinted) return;
     setProfile(hinted);
     if (!reducedMotion()) {
-      event.currentTarget.animate(
-        [
-          { transform: "scale(.96)", background: "#ff655f", color: "#381416" },
-          { transform: "scale(1.025)", background: "#ff9787", offset: 0.42 },
-          { transform: "scale(1)" },
-        ],
-        { duration: 480, easing: "ease-out" },
+      gsap.fromTo(
+        event.currentTarget,
+        { scale: 0.96, backgroundColor: "#ff655f", color: "#381416" },
+        {
+          keyframes: [
+            { scale: 1.025, backgroundColor: "#ff9787", duration: 0.2 },
+            { scale: 1, duration: 0.28 },
+          ],
+          clearProps: "transform,backgroundColor,color",
+          overwrite: true,
+        },
       );
     }
   }
@@ -628,6 +640,15 @@ export default function Home() {
                 <div>
                   <h2>{title}</h2>
                   <p>{subtitle}</p>
+                  {start && prefs.motion === "system" && (
+                    <button
+                      className="enableMotion"
+                      data-sound="toggle"
+                      onClick={() => setPrefs({ ...prefs, motion: "full" })}
+                    >
+                      <Play size={15} fill="currentColor" /> Enable animations
+                    </button>
+                  )}
                 </div>
               </div>
             </section>
@@ -748,6 +769,20 @@ export default function Home() {
                 Settings
               </h2>
               <label>
+                Animations
+                <select
+                  value={prefs.motion}
+                  onChange={(event) => {
+                    sound("toggle");
+                    setPrefs({ ...prefs, motion: event.target.value });
+                  }}
+                >
+                  <option value="system">Use device setting</option>
+                  <option value="full">Full</option>
+                  <option value="reduced">Reduced</option>
+                </select>
+              </label>
+              <label>
                 Board color
                 <select
                   value={prefs.theme}
@@ -771,20 +806,6 @@ export default function Home() {
                     setPrefs({ ...prefs, coords: !prefs.coords });
                   }}
                 />
-              </label>
-              <label>
-                Animations
-                <select
-                  value={prefs.motion}
-                  onChange={(event) => {
-                    sound("toggle");
-                    setPrefs({ ...prefs, motion: event.target.value });
-                  }}
-                >
-                  <option value="system">Use device setting</option>
-                  <option value="full">Full</option>
-                  <option value="reduced">Reduced</option>
-                </select>
               </label>
               <label>
                 Sound effects

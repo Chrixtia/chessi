@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 import { reducedMotion } from "../lib/motion";
 import { BoardModel } from "./BoardModel";
 import { boardSource, isSet, pieceSets, pieceSource } from "../lib/shop";
@@ -57,7 +58,7 @@ function arrange(
       y = 8 - Number(sq[1]);
     return reversed ? [7 - x, 7 - y] : [x, y];
   };
-  const motions: Animation[] = [];
+  const motion = gsap.timeline({ onComplete: done });
   const outgoing: HTMLElement[] = [];
   // Reserve stationary pieces before assigning the others.
   targets.sort((a, b) => Number(same(b)) - Number(same(a)));
@@ -86,24 +87,36 @@ function arrange(
     const img = root.querySelector<HTMLImageElement>(
       `[data-square="${piece.square}"] img`,
     )!;
-    motions.push(
-      img.animate(
-        [
-          {
-            transform: `translate(${100 * (a - x)}%,${100 * (b - y)}%) scale(.96)`,
-            opacity: best >= 0 ? 1 : 0,
-          },
-          { transform: "translate(0,0) scale(1.05)", opacity: 1, offset: 0.82 },
-          { transform: "none", opacity: 1 },
-        ],
+    const duration = from ? 0.53 : 0.38;
+    const delay = Math.abs(x - 3.5) * 0.024;
+    motion
+      .fromTo(
+        img,
         {
-          duration: from ? 530 : 380,
-          delay: Math.abs(x - 3.5) * 24,
-          fill: "backwards",
-          easing: "cubic-bezier(.25,.7,.3,1)",
+          xPercent: 100 * (a - x),
+          yPercent: 100 * (b - y),
+          scale: 0.96,
+          opacity: best >= 0 ? 1 : 0,
         },
-      ),
-    );
+        {
+          xPercent: 0,
+          yPercent: 0,
+          scale: 1.05,
+          opacity: 1,
+          duration: duration * 0.82,
+          ease: "power2.out",
+        },
+        delay,
+      )
+      .to(
+        img,
+        {
+          scale: 1,
+          duration: duration * 0.18,
+          clearProps: "transform,opacity",
+        },
+        delay + duration * 0.82,
+      );
   }
   for (const piece of remaining) {
     const [x, y] = point(piece.square, oldFlip);
@@ -115,27 +128,20 @@ function arrange(
     ghost.style.top = y * 12.5 + "%";
     root.appendChild(ghost);
     outgoing.push(ghost);
-    motions.push(
-      ghost.animate(
-        [
-          { transform: "none", opacity: 1 },
-          {
-            transform: `translateY(${y < 4 ? -120 : 120}%) scale(.55)`,
-            opacity: 0,
-          },
-        ],
-        { duration: 300, fill: "forwards" },
-      ),
+    motion.to(
+      ghost,
+      {
+        yPercent: y < 4 ? -120 : 120,
+        scale: 0.55,
+        opacity: 0,
+        duration: 0.3,
+      },
+      0,
     );
   }
-  let active = true;
-  Promise.allSettled(motions.map((m) => m.finished)).then(() => {
-    outgoing.forEach((el) => el.remove());
-    if (active) done();
-  });
+  motion.call(() => outgoing.forEach((el) => el.remove()));
   return () => {
-    active = false;
-    motions.forEach((m) => m.cancel());
+    motion.revert();
     outgoing.forEach((el) => el.remove());
   };
 }
@@ -242,7 +248,7 @@ function Playfield({
     const oldMoves = before.game.history({ verbose: true });
     const undo = oldMoves.length > history.length;
     const move = (undo ? oldMoves.at(-1) : last)!;
-    const animations: Animation[] = [];
+    const motion = gsap.timeline({ onComplete: landed });
     function slide(from: string, to: string, dragOffset = { x: 0, y: 0 }) {
       if (undo) [from, to] = [to, from];
       const start = root
@@ -252,19 +258,17 @@ function Playfield({
       const rect = end.getBoundingClientRect();
       const x = start.x - rect.x + dragOffset.x;
       const y = start.y - rect.y + dragOffset.y;
-      animations.push(end.animate({ zIndex: ["4", "4"] }, 260));
-      animations.push(
-        end
-          .querySelector("img")!
-          .animate(
-            [
-              { transform: `translate(${x}px, ${y}px) scale(1.06)` },
-              { transform: "scale(.93)", offset: 0.82 },
-              { transform: "none" },
-            ],
-            { duration: 260, easing: "cubic-bezier(.22,.65,.34,1)" },
-          ),
-      );
+      const piece = end.querySelector("img")!;
+      motion
+        .set(end, { zIndex: 4 }, 0)
+        .fromTo(
+          piece,
+          { x, y, scale: 1.06 },
+          { x: 0, y: 0, scale: 0.93, duration: 0.21, ease: "power2.out" },
+          0,
+        )
+        .to(piece, { scale: 1, duration: 0.05, clearProps: "transform" }, 0.21)
+        .set(end, { clearProps: "zIndex" }, 0.26);
     }
     slide(move.from, move.to, dropped ?? undefined);
     if (move.isKingsideCastle() || move.isQueensideCastle()) {
@@ -274,54 +278,44 @@ function Playfield({
         (move.isKingsideCastle() ? "f" : "d") + rank,
       );
     }
-    animations[0].onfinish = () =>
-      sound(finishing && game.isCheckmate() ? "tip" : "land");
+    const mate = finishing && game.isCheckmate();
+    motion.call(() => sound(mate ? "tip" : "land"));
     if (finishing) {
-      const mate = game.isCheckmate();
       const target = mate
         ? game.findPiece({ type: "k", color: game.turn() })[0]
         : move.to;
       const square = root.querySelector<HTMLElement>(
         `[data-square="${target}"]`,
       )!;
-      const duration = mate ? 880 : 440;
-      animations.push(
-        square.animate(
-          [
-            { boxShadow: "inset 0 0 0 transparent" },
-            {
-              boxShadow: `inset 0 0 3cqw ${mate ? "#e04428" : "#ffac24"}`,
-              offset: 0.45,
-            },
-            { boxShadow: "inset 0 0 1.6cqw #ffac24" },
-          ],
-          { delay: 260, duration, fill: "forwards" },
-        ),
-      );
-      if (mate)
-        animations.push(
-          square
-            .querySelector("img")!
-            .animate(
-              [
-                { transform: "none" },
-                { transform: "rotate(-12deg)", offset: 0.17 },
-                { transform: "translateY(12%) rotate(94deg)", offset: 0.54 },
-                { transform: "translateY(7%) rotate(82deg)", offset: 0.65 },
-                { transform: "translateY(10%) rotate(90deg)", offset: 0.78 },
-                { transform: "translateY(10%) rotate(90deg)" },
-              ],
-              { delay: 260, duration, fill: "forwards", easing: "ease-in-out" },
-            ),
-        );
+      const duration = mate ? 0.88 : 0.44;
+      motion
+        .fromTo(
+          square,
+          { boxShadow: "inset 0 0 0 transparent" },
+          {
+            boxShadow: `inset 0 0 3cqw ${mate ? "#e04428" : "#ffac24"}`,
+            duration: duration * 0.45,
+          },
+        )
+        .to(square, {
+          boxShadow: "inset 0 0 1.6cqw #ffac24",
+          duration: duration * 0.55,
+        });
+      if (mate) {
+        const king = square.querySelector("img")!;
+        motion
+          .to(king, { rotation: -12, duration: 0.15 }, 0.26)
+          .to(
+            king,
+            { yPercent: 12, rotation: 94, duration: 0.33, ease: "power2.in" },
+            ">",
+          )
+          .to(king, { yPercent: 7, rotation: 82, duration: 0.1 }, ">")
+          .to(king, { yPercent: 10, rotation: 90, duration: 0.11 }, ">");
+      }
     }
-    let active = true;
-    Promise.allSettled(animations.map((a) => a.finished)).then(() => {
-      if (active) landed();
-    });
     return () => {
-      active = false;
-      animations.forEach((a) => a.cancel());
+      motion.revert();
     };
   }, [game, flip]);
   const squares = Array.from(
