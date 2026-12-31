@@ -376,10 +376,9 @@ details p {
   font-size: 14px;
   margin: 6px;
 }
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-  }
+:root[data-motion="reduced"] * {
+  transition: none !important;
+  animation: none !important;
 }
 
 body {
@@ -1477,7 +1476,7 @@ dialog .tool svg {
     margin-top: 0;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+:where(:root[data-motion="full"]) {
   dialog[open],
   .mapTop,
   .mapCard {
@@ -1546,22 +1545,22 @@ dialog .tool svg {
   border-radius: 50%;
   filter: blur(0.6cqw);
 }
-@media (prefers-reduced-motion: no-preference) {
+:where(:root[data-motion="full"]) {
   .worldTitle h2 {
     animation: pop 0.28s ease-out;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
+:root[data-motion="full"] {
+  &::view-transition-old(root) {
     animation: leave-map 330ms ease-in both;
   }
-  ::view-transition-new(root) {
+  &::view-transition-new(root) {
     animation: enter-board 380ms cubic-bezier(0.18, 0.8, 0.22, 1) both;
   }
-  :root:has(.mapPage)::view-transition-old(root) {
+  &:has(.mapPage)::view-transition-old(root) {
     animation-name: leave-board;
   }
-  :root:has(.mapPage)::view-transition-new(root) {
+  &:has(.mapPage)::view-transition-new(root) {
     animation-name: enter-map;
   }
 }
@@ -1698,10 +1697,12 @@ dialog[aria-label="Shop"] .close {
   border: 1px solid #ffffff12;
   min-width: 0;
 }
-button.shopItem:disabled {
+button.shopItem:disabled,
+button.setAction:disabled {
   opacity: 1;
 }
-.shopItem[aria-pressed="true"] {
+.shopItem[aria-pressed="true"],
+.shopItem:has(.setAction[aria-pressed="true"]) {
   background: #293827;
   border-color: var(--lime);
 }
@@ -1716,11 +1717,13 @@ button.shopItem:disabled {
   padding: 6px 0;
   gap: 4px;
 }
-.shopItem:disabled span {
+.shopItem:disabled span,
+.setAction:disabled span {
   background: var(--base);
   color: #9edfff;
 }
-.shopItem[aria-pressed="true"] span {
+.shopItem[aria-pressed="true"] span,
+.setAction[aria-pressed="true"] span {
   color: var(--lime);
   background: none;
 }
@@ -1894,7 +1897,7 @@ body:has(.app[data-year]) {
   width: 10%;
   color: #fff;
 }
-@media (prefers-reduced-motion: no-preference) {
+:where(:root[data-motion="full"]) {
   .fireworks .firework {
     animation: firework 0.95s ease-out backwards;
   }
@@ -1954,23 +1957,20 @@ body:has(.app[data-year]) {
   margin: 0 auto 6px;
   flex: 1;
 }
-.setCard {
-  position: relative;
+.previewSet,
+.setAction {
+  width: 100%;
+  border-radius: 8px;
 }
-.view3d {
-  position: absolute;
-  right: 5px;
-  top: 5px;
+.previewSet {
+  cursor: zoom-in;
+}
+.setAction {
+  flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  font-weight: 800;
-  font-size: 12px;
-  color: #d6f3ff;
-  background: #1d3547;
-  border: 1px solid #5b849d;
-  border-radius: 10px;
-  padding: 8px;
+  gap: inherit;
 }
 .piecePreview {
   display: flex;
@@ -2072,9 +2072,6 @@ body:has(.app[data-year]) {
   #Merida small {
     min-height: 2.8em;
   }
-  .view3d {
-    padding: 6px;
-  }
 }
 
 dialog[aria-label="Stats"] {
@@ -2085,7 +2082,7 @@ dialog[aria-label="Stats"] {
 dialog[aria-label="Stats"]::-webkit-scrollbar {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
+:where(:root[data-motion="full"]) {
   dialog[open][aria-label="Stats"] {
     & .scores > div,
     & .level,

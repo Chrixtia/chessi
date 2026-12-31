@@ -68,7 +68,7 @@
   border-radius: 14px;
   font-weight: 750;
 }
-@media (prefers-reduced-motion: no-preference) {
+:where(:root[data-motion="full"]) {
   .flameBody {
     animation: flicker 1.08s ease-in-out infinite alternate;
   }
@@ -127,6 +127,7 @@
   .arrived .piecePreview img:not(.setBase),
   .arrived :is(.boardPreview, .pawnPreview),
   .shopItem[aria-pressed="true"] svg,
+  .setAction[aria-pressed="true"] svg,
   .setLineup img,
   .feedback[data-hint] .turnDisc svg {
     animation: lift-icon 340ms ease-out 100ms backwards;
@@ -138,7 +139,7 @@
   .arrived .piecePreview img:nth-child(4) {
     animation-delay: 230ms;
   }
-  .shopItem:not(:disabled):hover .piecePreview,
+  .previewSet:hover .piecePreview,
   .brand:hover img {
     transform: translateY(-2px);
   }
@@ -148,7 +149,8 @@
   .categories button,
   .tool,
   .primary,
-  .view3d,
+  .previewSet,
+  .setAction,
   .shopLink,
   .turnDisc,
   summary::before {
@@ -158,8 +160,9 @@
       color 180ms,
       filter 160ms;
   }
-  .shopItem:not(:disabled):active,
-  .view3d:active,
+  button.shopItem:not(:disabled):active,
+  .previewSet:active,
+  .setAction:not(:disabled):active,
   .shopLink:active,
   .categories button:active {
     transform: scale(0.97);

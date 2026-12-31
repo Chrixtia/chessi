@@ -1,3 +1,4 @@
+import { reducedMotion } from "../lib/motion";
 import { useLayoutEffect, useState } from "react";
 import { gsap } from "gsap";
 import { StreakFlame } from "./Streak";
@@ -16,19 +17,21 @@ import { placementSize, type Profile } from "../lib/game";
 function Count({ value }: { value: number }) {
   const [shown, setShown] = useState(value);
   useLayoutEffect(() => {
-    const motion = gsap.matchMedia();
-    motion.add("(prefers-reduced-motion: no-preference)", () => {
-      const counter = { n: 0 };
-      setShown(0);
-      gsap.to(counter, {
-        n: value,
-        duration: 0.65,
-        ease: "power2.out",
-        onUpdate: () => setShown(Math.round(counter.n)),
-      });
-      return () => setShown(value);
+    if (reducedMotion()) {
+      setShown(value);
+      return;
+    }
+    const counter = { n: 0 };
+    setShown(0);
+    const tween = gsap.to(counter, {
+      n: value,
+      duration: 0.65,
+      ease: "power2.out",
+      onUpdate: () => setShown(Math.round(counter.n)),
     });
-    return () => motion.revert();
+    return () => {
+      tween.kill();
+    };
   }, [value]);
   return shown.toLocaleString("en-US");
 }

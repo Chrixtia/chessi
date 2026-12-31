@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BoardModel } from "./BoardModel";
-import { Box, Check, Gem, ShoppingBag } from "lucide-react";
+import { Check, Gem, ShoppingBag } from "lucide-react";
 import {
   boards,
   isSet,
@@ -202,7 +202,8 @@ export function Shop({
         onScroll={trackCategory}
       >
         <p className="muted">
-          Each set pairs a board with matching pieces. All 11 colors are free.
+          Select the artwork to preview a collectible set. All 11 colors are
+          free.
         </p>
         {groups.map(({ heading, base, items }) => {
           const selected =
@@ -221,10 +222,11 @@ export function Shop({
                   .map(([name, { cost }]) => {
                     const active = selected === name;
                     const owned = !cost || s.owned?.includes(name);
+                    const collectible = isSet(name);
                     const card = (
                       <button
                         key={name}
-                        className="shopItem"
+                        className={collectible ? "setAction" : "shopItem"}
                         aria-pressed={active}
                         disabled={active || (!owned && s.points < cost)}
                         aria-label={
@@ -237,7 +239,7 @@ export function Shop({
                         data-sound={owned ? "equip" : "reward"}
                         onClick={() => equip(name)}
                       >
-                        <Preview base={base} name={name} />
+                        {!collectible && <Preview base={base} name={name} />}
                         <b>{name}</b>
                         {base === "Merida" && (
                           <small>
@@ -262,22 +264,22 @@ export function Shop({
                         </span>
                       </button>
                     );
-                    if (!isSet(name)) return card;
+                    if (!collectible) return card;
                     return (
-                      <div className="setCard" key={name}>
-                        {card}
+                      <div className="shopItem setCard" key={name}>
                         <button
-                          className="view3d"
-                          aria-label={"Preview " + name + " in 3D"}
+                          className="previewSet"
+                          aria-label={"Preview " + name}
+                          title={"Preview " + name}
                           data-sound="open"
                           onClick={(event) => {
                             opener.current = event.currentTarget;
                             inspect(name);
                           }}
                         >
-                          <Box size={15} />
-                          3D
+                          <Preview base={base} name={name} />
                         </button>
+                        {card}
                       </div>
                     );
                   })}

@@ -1,3 +1,4 @@
+import { reducedMotion, motionQuery } from "../lib/motion";
 import { useEffect, useState } from "react";
 import { newYearDays, newYearStart } from "../lib/season";
 import { Firework } from "./NewYear";
@@ -8,6 +9,10 @@ import "./loading.css";
 const loadMs = 800;
 const firstPaint = `{
   const splash = document.currentScript.parentElement;
+  let motion;
+  try { motion = JSON.parse(localStorage.getItem("chessi.v1.settings"))?.motion; } catch {}
+  document.documentElement.dataset.motion = motion === "full" || motion === "reduced"
+    ? motion : matchMedia("${motionQuery}").matches ? "reduced" : "full";
   performance.mark("chessi-launch");
   setTimeout(() => { splash.dataset.revealing = "true"; }, ${loadMs});
   const today = new Date();
@@ -26,7 +31,7 @@ export function useLoadingScreen(restored: boolean) {
     // Enable play once both the entrance and settings restoration are done.
     const start =
       performance.getEntriesByName("chessi-launch")[0]?.startTime ?? 0;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = reducedMotion();
     const end = start + loadMs + (reduced ? 0 : 760);
     const timer = window.setTimeout(
       () => setLoading(false),

@@ -32,7 +32,7 @@ test("sound follows actions, respects mute across reloads and resumes on demand"
   await page.goto("/");
   expect(await count()).toBe(0);
   await audible(() => button("Settings").click());
-  await expect(page.locator("html")).toHaveAttribute("data-peak", "0.12");
+  await expect(page.locator("html")).toHaveAttribute("data-peak", "0.24");
   await audible(() => page.getByLabel("Board color").selectOption("Ocean"));
   await audible(() => page.getByLabel("Coordinates").uncheck());
   await page.getByLabel("Sound effects").uncheck();

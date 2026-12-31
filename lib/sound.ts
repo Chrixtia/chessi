@@ -34,6 +34,8 @@ const cues = {
 } as const;
 
 type Cue = keyof typeof cues;
+// Double the amplitude of both layers (+6 dB) while keeping map ticks soft.
+const boost = 2;
 let enabled = false;
 let context: AudioContext | undefined;
 
@@ -59,10 +61,11 @@ export function sound(cue: Cue) {
     tone.frequency.exponentialRampToValueAtTime(to, now + duration);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(
-      ["step", "land", "meter", "sparkle"].includes(cue) ? 0.04 : 0.12,
+      boost *
+        (["step", "land", "meter", "sparkle"].includes(cue) ? 0.04 : 0.12),
       now + 0.004,
     );
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    gain.gain.exponentialRampToValueAtTime(boost * 0.0001, now + duration);
     tone.connect(gain).connect(audio.destination);
     tone.start(now);
     tone.stop(now + duration);
@@ -78,7 +81,7 @@ export function sound(cue: Cue) {
       let filtered = 0;
       for (let i = 0; i < samples.length; i++) {
         filtered = 0.72 * filtered + 0.28 * (Math.random() * 2 - 1);
-        samples[i] = filtered * 0.256 * (1 - i / samples.length) ** 3;
+        samples[i] = filtered * boost * 0.256 * (1 - i / samples.length) ** 3;
       }
       const noise = audio.createBufferSource();
       noise.buffer = buffer;
