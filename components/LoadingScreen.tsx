@@ -1,4 +1,4 @@
-import { motionQuery } from "../lib/motion";
+import { defaultMotion, motionQuery } from "../lib/motion";
 import { useEffect, useState } from "react";
 import { newYearDays, newYearStart } from "../lib/season";
 import { Firework } from "./NewYear";
@@ -9,14 +9,13 @@ import "./loading.css";
 const loadMs = 800;
 const firstPaint = `{
   const splash = document.currentScript.parentElement;
-  let motion;
-  try { motion = JSON.parse(localStorage.getItem("chessi.v1.settings"))?.motion; } catch {}
-  if (motion !== "full" && motion !== "reduced") {
-    motion = "full";
-    try {
-      if (window.matchMedia?.("${motionQuery}")?.matches) motion = "reduced";
-    } catch {}
-  }
+  let motion = "${defaultMotion}";
+  try {
+    const saved = JSON.parse(localStorage.getItem("chessi.v1.settings"))?.motion;
+    if (saved === "reduced" || (saved === "system" && window.matchMedia?.("${motionQuery}")?.matches)) {
+      motion = "reduced";
+    }
+  } catch {}
   document.documentElement.dataset.motion = motion;
   splash.dataset.loading = "true";
   setTimeout(() => {

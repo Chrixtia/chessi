@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { reducedMotion, watchMotion } from "../lib/motion";
+import { defaultMotion, reducedMotion, watchMotion } from "../lib/motion";
 import { useOfflineStatus } from "../lib/offline";
 import { flushSync } from "react-dom";
 import { gsap } from "gsap";
@@ -80,7 +80,7 @@ function Timer({ profile }: { profile: Profile }) {
 }
 
 const defaults = {
-  motion: "system",
+  motion: defaultMotion,
   sound: true,
   coords: true,
   theme: "Forest",
