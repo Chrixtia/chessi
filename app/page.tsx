@@ -7,6 +7,7 @@ import { gsap } from "gsap";
 import {
   Settings,
   ArrowRightLeft,
+  ArrowUpRight,
   Lightbulb,
   SkipForward,
   Map as MapIcon,
@@ -34,6 +35,7 @@ import { Dialog } from "../components/Dialog";
 import {
   initial,
   placementEnd,
+  placementSize,
   retry,
   loadProfile,
   match,
@@ -389,6 +391,8 @@ export default function Home() {
     if (!hinted) return "Wait for your turn.";
     if (practice) return "Unrated practice.";
     if (failed) return "No further rating loss.";
+    if (placing)
+      return `Counts as a loss. Your estimate will drop by ${Math.abs(hinted.penalty)} Elo.`;
     return hinted.penalty
       ? `Fails the puzzle and costs ${Math.abs(hinted.penalty)} Elo.`
       : "Fails the puzzle. Elo stays at the minimum.";
@@ -442,7 +446,7 @@ export default function Home() {
             ? "Placement puzzle"
             : "Puzzle training",
         placing
-          ? "Puzzle difficulty adapts as you play."
+          ? `Puzzle ${played + 1} of ${placementSize} to estimate your Elo.`
           : "Find the best moves to earn gems and XP.",
       ];
     }
@@ -506,7 +510,6 @@ export default function Home() {
             result && (
               <RatingProgress
                 anchor={anchor}
-                estimate={profile.estimate}
                 played={played}
                 rating={profile.rating}
                 delta={result.delta}
@@ -595,11 +598,13 @@ export default function Home() {
                   <Trophy color="#ffcd54" fill="#e5a52d" />
                   <span>
                     {placing
-                      ? profile.estimate
-                        ? "≈" + profile.estimate
-                        : "—"
+                      ? "≈" + profile.rating
                       : profile.rating.toLocaleString("en-US")}
-                    <small>{placing ? "Placement" : "Elo"}</small>
+                    <small>
+                      {placing
+                        ? `Placement ${played + 1}/${placementSize}`
+                        : "Elo"}
+                    </small>
                   </span>
                 </span>
                 <span title="Gems">
@@ -852,15 +857,46 @@ export default function Home() {
                 />
               </label>
               <p className="muted">
-                Progress and purchases save on this device. Placement uses up to
-                10 rated puzzles to estimate your Elo. Each puzzle adjusts to
-                your results. A mistake, hint or pass fails the puzzle, resets
-                your streak and costs 2–7 Elo once, down to 100. The second hint
-                shows the move and unlocks Pass. Clean solves earn 3–5 gems and
-                XP. Retry from the result screen to practice without changing
-                your scores.
+                Your first {placementSize} rated puzzles set your Elo. A mistake
+                or hint updates the estimate immediately. After placement, a win
+                or loss changes Elo by 2–7, down to 100.
+              </p>
+              <p className="muted">
+                The second hint shows a move and unlocks Pass. Each puzzle
+                counts once. Retry is unrated. Progress and purchases stay on
+                this device.
               </p>
               <p className="muted">{offline}</p>
+              <section aria-labelledby="creator">
+                <h3 id="creator">Connect with Chrixtia</h3>
+                <div className="socials">
+                  {[
+                    [
+                      "Instagram",
+                      "@chrixtia_",
+                      "https://www.instagram.com/chrixtia_/",
+                    ],
+                    ["GitHub", "@chrixtia", "https://github.com/chrixtia"],
+                    ["X", "@Chrixtia_", "https://x.com/Chrixtia_"],
+                    [
+                      "Facebook",
+                      "chrixtian.v",
+                      "https://www.facebook.com/chrixtian.v/",
+                    ],
+                  ].map(([name, handle, url]) => (
+                    <a
+                      key={name}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <b>{name}</b>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <span>{handle}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
               <p className="credits">
                 <a href="https://database.lichess.org/#puzzles">
                   Lichess puzzles · CC0

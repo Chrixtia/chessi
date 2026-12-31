@@ -41,7 +41,7 @@ test("home shows the current world, stage and adaptive placement guidance", asyn
   await expect(banner).toContainText("Stage 2 of 20");
   await expect(banner.locator('image[href="/map/fox.webp"]')).toBeVisible();
   await expect(page.locator(".feedback")).toContainText(
-    "Puzzle difficulty adapts as you play.",
+    "Puzzle 5 of 5 to estimate your Elo.",
   );
   await button("Explore maps").click();
   await expect(page.locator(".worldTitle")).toContainText("Snowcap Summit");

@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celebrationYear } from "../lib/season";
-import { ratingHistory } from "../lib/ratings";
 import {
   initial,
   placementEnd,
+  ratingHistory,
   match,
   assist,
   finish,

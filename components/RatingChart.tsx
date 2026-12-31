@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
-import type { Profile } from "../lib/game";
-import { ratingHistory } from "../lib/ratings";
+import { ratingHistory, type Profile } from "../lib/game";
 import { sound } from "../lib/sound";
 
 export function RatingChart({ s }: { s: Profile }) {

@@ -1,5 +1,5 @@
 import { Gem, TrendingDown, TrendingUp, Zap } from "lucide-react";
-import { type Result } from "../lib/game";
+import { placementSize, type Result } from "../lib/game";
 
 export function EloChange({ delta }: { delta: number }) {
   const direction = delta > 0 ? "gain" : delta < 0 ? "loss" : "same";
@@ -30,13 +30,11 @@ export function Rewards({ points, xp }: Pick<Result, "points" | "xp">) {
 
 export function RatingProgress({
   anchor,
-  estimate,
   played,
   rating,
   delta,
 }: {
   anchor: number;
-  estimate?: number;
   played: number;
   rating: number;
   delta: number;
@@ -45,7 +43,7 @@ export function RatingProgress({
   if (!anchor)
     return (
       <>
-        Placement {played} · ≈{(estimate ?? rating).toLocaleString("en-US")} Elo
+        Placement {played}/{placementSize} · ≈{current} Elo
       </>
     );
   if (played === anchor) return <>Estimated puzzle Elo · {current}</>;

@@ -4,7 +4,6 @@
   --base: #102522;
   --action: #29463f;
   --surface: #1d3732;
-  --line: #35373a;
   --text: #f7f8ed;
   --muted: #b6bac4;
   --lime: #b6e875;
@@ -327,6 +326,34 @@ details {
   margin-top: 17px;
   font-size: 14px;
 }
+#creator {
+  margin: 20px 0 10px;
+}
+.socials {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.socials a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: var(--base);
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.socials a:hover {
+  background: var(--action);
+}
+.socials svg {
+  color: var(--lime);
+}
+.socials span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 13px;
+}
 .credits {
   font-size: 12px;
   color: #c6d0ca;
@@ -539,6 +566,9 @@ aside {
 .scoreButton > span {
   flex: 1;
   gap: 1.7cqw;
+}
+.scoreButton > span:first-child {
+  min-width: max-content;
 }
 .scoreButton > span + span {
   border-left: 1px solid #ffffff17;

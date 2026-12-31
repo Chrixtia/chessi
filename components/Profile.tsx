@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { EloChange, Rewards } from "./ScoreChange";
 import { levelProgress, maxLevel } from "../lib/trail";
-import { placementEnd, type Profile } from "../lib/game";
+import { placementEnd, placementSize, type Profile } from "../lib/game";
 
 function Count({ value }: { value: number }) {
   const [shown, setShown] = useState(value);
@@ -44,15 +44,7 @@ function Scores({ s }: { s: Profile }) {
         <span>
           <small>{!placementEnd(s) ? "Placement" : "Puzzle Elo"}</small>
           <b>
-            {!placementEnd(s) ? (
-              s.estimate ? (
-                "≈" + s.estimate
-              ) : (
-                "—"
-              )
-            ) : (
-              <Count value={s.rating} />
-            )}
+            {!placementEnd(s) ? "≈" + s.rating : <Count value={s.rating} />}
           </b>
         </span>
       </div>
@@ -191,11 +183,12 @@ export function Stats({ s }: { s: Profile }) {
           </details>
         ))}
       <p className="muted">
-        Placement adapts to each result until your estimate settles or you
-        finish 10 puzzles. Rated puzzles change Elo by 2–7, down to 100. Harder
-        puzzles give larger gains and smaller losses. A mistake, hint or pass
-        counts as one loss. Stockfish feedback and time never change Elo. Clean
-        solves earn 3–5 gems plus XP. Aim for 15 seconds per move for full
+        The first {placementSize} rated puzzles set your starting Elo. A clean
+        solve raises your estimate. The first mistake or hint lowers it
+        immediately. Passing or trying again costs nothing extra. After
+        placement, Elo changes by 2–7, down to 100. Harder puzzles give larger
+        gains and smaller losses. Stockfish feedback and time never change Elo.
+        Clean solves earn 3–5 gems plus XP. Aim for 15 seconds per move for full
         rewards. Retries are unrated.
       </p>
     </>
