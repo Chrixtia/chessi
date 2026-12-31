@@ -83,6 +83,14 @@ test("offline restart loads unseen scenery, Stockfish and saved play", async ({
   ).toBeVisible({ timeout: 60000 });
   await context.setOffline(true);
   await page.goto("/?offline=1");
+  await button("Settings").click();
+  await expect(
+    page.getByText("Ready for offline play", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.evaluate(async () => (await fetch("/engine/Copying.txt")).text()),
+  ).resolves.toContain("GNU GENERAL PUBLIC LICENSE");
+  await button("Close").click();
   await button("Start").click();
   await square("e5").click();
   await square("c6").click();

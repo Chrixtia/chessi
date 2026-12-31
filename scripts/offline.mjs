@@ -8,6 +8,7 @@ const files = (await readdir("out", { recursive: true }))
   .filter(
     (file) =>
       file === "index.html" ||
+      /(^|\/)(copying|notice|fonts-license)\.txt$/i.test(file) ||
       (file !== "sw.js" &&
         /\.(js|css|wasm|woff2|svg|png|webp|glb|webmanifest)$/.test(file)),
   )
