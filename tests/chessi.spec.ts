@@ -723,6 +723,94 @@ test("equip a free board and buy a pawn, then keep both after reload", async ({
   await expect(page.locator(".walker")).toHaveCSS("filter", /hue-rotate/);
 });
 
+test("leaving a puzzle overnight preserves only active solving time", async ({
+  page,
+}) => {
+  const { start, button, solve } = ui(page);
+  const timer = page.getByLabel("Solving time");
+  await seedMotion(page, "reduced");
+  const today = new Date("2026-06-10T20:00:00Z");
+  const tomorrow = new Date("2026-06-11T08:00:00Z");
+  await page.clock.setFixedTime(today);
+  await start();
+  await page.clock.setFixedTime(new Date(today.getTime() + 7000));
+  await expect(timer).toHaveText("0:07");
+  await page.goto("about:blank");
+
+  await page.clock.setFixedTime(tomorrow);
+  await page.goto("/");
+  await button("Continue").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(timer).toHaveText("0:07");
+  await page.clock.setFixedTime(new Date(tomorrow.getTime() + 4000));
+  await expect(timer).toHaveText("0:11");
+  await solve();
+  await expect(page.locator(".mapCard")).toContainText("+25 XP");
+});
+
+test("hiding the tab pauses the clock and a wrong move stops it on retry", async ({
+  page,
+}) => {
+  const { start, button, square } = ui(page);
+  const timer = page.getByLabel("Solving time");
+  const now = Date.now();
+  await seedMotion(page, "reduced");
+  await page.route("**/engine/*.js", (route) => route.abort());
+  await page.clock.setFixedTime(now);
+  await start();
+  // Headless tabs do not reliably become hidden when another tab opens.
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await page.clock.setFixedTime(now + 3000);
+  await hide(true);
+  await page.clock.setFixedTime(now + 63000);
+  await hide(false);
+  await page.clock.setFixedTime(now + 65000);
+  await expect(timer).toHaveText("0:05");
+
+  await square("e5").click();
+  await square("c6").click();
+  await button("Retry").click();
+  await expect(button("Hint")).toBeEnabled();
+  await page.clock.setFixedTime(now + 75000);
+  await button("Chessi home").click();
+  await button("Continue").click();
+  await expect(button("Hint")).toBeEnabled();
+  await expect(timer).toHaveText("0:05");
+});
+
+test("a failed puzzle stays stopped through hints, reload and pass", async ({
+  page,
+}) => {
+  const { start, button } = ui(page);
+  const timer = page.getByLabel("Solving time");
+  await seedMotion(page, "reduced");
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  await start();
+  await page.clock.setFixedTime(now + 5000);
+  await button("Hint").click();
+  await expect(page.locator(".training")).toContainText("Failed");
+  await page.clock.setFixedTime(now + 15000);
+  await expect(timer).toHaveText("0:05");
+  await page.reload();
+  await button("Continue").click();
+  await expect(button("Hint")).toBeEnabled();
+  await page.clock.setFixedTime(now + 43200000);
+  await button("Hint").click();
+  await expect(timer).toHaveText("0:05");
+  await button("Pass").click();
+  await expect(button("Next puzzle")).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("chessi.v1")!).history[0].seconds,
+    ),
+  ).toBe(5);
+});
+
 test("a longer solve keeps Elo but earns fewer points and XP on the same puzzle", async ({
   page,
 }) => {

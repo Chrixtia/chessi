@@ -138,9 +138,11 @@ test("Elo expectation, difficulty and speed scale actual awards", () => {
 });
 test("the clock counts solver turns across reloads and ignores reply time", () => {
   const started = clock(initial, p, true, 1000);
-  const saved = loadProfile(JSON.stringify(started));
-  const paused = clock(saved, p, false, 8000);
-  const resumed = clock(paused, p, true, 50000);
+  const paused = clock(started, p, false, 8000);
+  // Simulate an older build that stored a wall-clock start time.
+  const legacy = clock(paused, p, true, 9000);
+  const saved = loadProfile(JSON.stringify(legacy));
+  const resumed = clock(saved, p, true, 50000);
   const won = finish(clock(resumed, p, false, 54000), p);
   assert.equal(won.history[0].seconds, 11);
   assert.equal(won.attempt, undefined);
@@ -228,11 +230,9 @@ test("lower awards preserve the streak cap, XP and earlier points", () => {
 });
 
 test("only two hints unlock a pass, including across mistakes and reloads", () => {
-  const first = assist(
-    { ...initial, points: 40, xp: 25, streak: 2, solved: 2 },
-    p,
-    true,
-  );
+  const player = { ...initial, points: 40, xp: 25, streak: 2, solved: 2 };
+  const started = clock(player, p, true, 0);
+  const first = assist(clock(started, p, false, 1000), p, true);
   assert.equal(passPuzzle(first, p, 1000), first);
   const retry = clock(assist(first, p), p, true, 1000);
   assert.equal(canPass(retry, p), false);
@@ -246,7 +246,7 @@ test("only two hints unlock a pass, including across mistakes and reloads", () =
   );
   assert.equal(passed.history[0].outcome, "failed");
   assert.equal(passed.history[0].delta, second.rating - initial.rating);
-  assert.equal(passed.history[0].seconds, 3);
+  assert.equal(passed.history[0].seconds, 1);
   assert.equal(passed.history[0].mistakes, 1);
   assert.equal(passed.history[0].points, 0);
   assert.equal(passed.history[0].xp, 0);
