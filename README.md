@@ -76,7 +76,7 @@ A pending loss enters the graph when the puzzle ends. Practice, elapsed time and
 
 A clean solve earns 3–5 gems and XP. A mistake or hint resets the streak and forfeits rewards for that puzzle. Practice leaves the streak, rewards and rated history untouched.
 
-- The target is 15 seconds per solver move. Replies and analysis pause the clock. Beyond the target the speed factor falls to `sqrt(target / elapsed)`, with a minimum of 0.6.
+- The target is 15 seconds per solver move. The clock pauses during replies and while the page is hidden or closed. A first mistake or hint stops the rated timer, even if you continue the puzzle. Beyond the target the speed factor falls to `sqrt(target / elapsed)`, with a minimum of 0.6.
 - Multiply the speed factor by `1.5 − E` rounded to the nearest 0.05. Apply that multiplier to 25 XP and to 4 gems plus 0.1 per consecutive prior solve, up to 1 bonus gem. Round both awards to whole numbers and limit gems to 3–5.
 - Each stage costs 25 XP in Pinecrest, rising by 5 XP per world to 95 in Crown Citadel. Every four stages grant a level. At 18,000 XP the level caps at 76 and the route repeats.
 

@@ -173,8 +173,7 @@ function rate(s: Profile, p: Puzzle, score: 0 | 1) {
   return Math.max(minRating, s.rating + (score ? step : -step));
 }
 
-// Only the solver's turns run the clock. Persist the running timestamp so
-// reloading a difficult position cannot reset elapsed time or change puzzles.
+// Only a live solver turn has a start time. Saves keep accumulated play time.
 export function elapsedMs(s: Profile, now: number) {
   const a = s.attempt;
   return a ? a.elapsed + Math.max(0, now - (a.since ?? now)) : 0;
@@ -191,7 +190,7 @@ export function clock(
       ...s.attempt,
       id: p.id,
       elapsed: elapsedMs(s, now),
-      since: running ? now : undefined,
+      since: running && !s.assisted ? now : undefined,
       mistakes: s.attempt?.mistakes ?? 0,
       hints: s.attempt?.hints ?? 0,
     },
@@ -305,12 +304,13 @@ export function loadProfile(raw: string | null): Profile {
         p.attempt &&
         (!hasPuzzle(p.attempt.id) ||
           !Number.isFinite(p.attempt.elapsed) ||
-          !Number.isInteger(p.attempt.mistakes) ||
-          (p.attempt.since !== undefined && !Number.isFinite(p.attempt.since)))
+          !Number.isInteger(p.attempt.mistakes))
       )
         delete p.attempt;
       if (p.attempt) {
         const a = p.attempt;
+        // Older saves included a running clock. Its end time is unknowable.
+        delete a.since;
         const puzzle = lookup(a.id)!;
         if (
           !Number.isInteger(a.turn) ||

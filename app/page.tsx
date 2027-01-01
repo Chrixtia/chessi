@@ -68,7 +68,7 @@ const homePosition = new Chess();
 function Timer({ profile }: { profile: Profile }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!profile.attempt?.since) return;
+    if (profile.attempt?.since === undefined) return;
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, [profile.attempt?.since]);
@@ -229,7 +229,7 @@ export default function Home() {
           return;
         }
         if (cancelled) return;
-        setProfile(s.attempt ? clock(s, puzzle, false, Date.now()) : s);
+        setProfile(s);
         setPuzzle(puzzle);
         const options = JSON.parse(
           localStorage.getItem(key + ".settings") || "{}",
@@ -257,12 +257,39 @@ export default function Home() {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(key, JSON.stringify(profile));
+      const saved =
+        profile.attempt?.since === undefined
+          ? profile
+          : clock(profile, p, false, Date.now());
+      localStorage.setItem(key, JSON.stringify(saved));
       localStorage.setItem(key + ".settings", JSON.stringify(prefs));
     } catch {
       warn(true);
     }
-  }, [profile, prefs, ready]);
+  }, [profile, prefs, ready, p]);
+  useEffect(() => {
+    if (phase !== "play" || profile.assisted) return;
+    function syncClock(event: Event) {
+      const running = event.type !== "pagehide" && !document.hidden;
+      const now = Date.now();
+      // Commit the save before the browser can freeze or discard the page.
+      flushSync(() =>
+        setProfile((s) => {
+          if (!s.attempt || (s.attempt.since !== undefined) === running)
+            return s;
+          return clock(s, p, running, now);
+        }),
+      );
+    }
+    document.addEventListener("visibilitychange", syncClock);
+    window.addEventListener("pagehide", syncClock);
+    window.addEventListener("pageshow", syncClock);
+    return () => {
+      document.removeEventListener("visibilitychange", syncClock);
+      window.removeEventListener("pagehide", syncClock);
+      window.removeEventListener("pageshow", syncClock);
+    };
+  }, [phase, profile.assisted, p]);
   useEffect(() => {
     if (panel.current && !reducedMotion()) {
       const motion = gsap.fromTo(
@@ -421,7 +448,7 @@ export default function Home() {
     }
     if (phase === "responding" || phase === "opening" || phase === "resuming") {
       const now = Date.now();
-      setProfile((s) => clock(s, p, true, now));
+      setProfile((s) => clock(s, p, !document.hidden, now));
       setPhase("play");
     }
     if (finishing) transition(() => setPhase("ended"));
@@ -452,7 +479,7 @@ export default function Home() {
   }
   function giveHint(event: React.MouseEvent<HTMLButtonElement>) {
     if (!hinted) return;
-    setProfile(hinted);
+    setProfile(practice ? hinted : clock(hinted, p, false, Date.now()));
     if (!reducedMotion()) {
       gsap.fromTo(
         event.currentTarget,
